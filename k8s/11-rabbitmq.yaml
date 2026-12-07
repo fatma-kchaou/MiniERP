@@ -1,0 +1,77 @@
+# RabbitMQ (messagerie asynchrone, événement VenteCreee) : StatefulSet + volume persistant.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  namespace: minierp
+  labels: { app: rabbitmq, part-of: minierp }
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector:
+    matchLabels: { app: rabbitmq }
+  template:
+    metadata:
+      labels: { app: rabbitmq, part-of: minierp }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3.13-management-alpine
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minierp-env
+                  key: RABBITMQ_USER
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: minierp-env
+                  key: RABBITMQ_PASSWORD
+          ports:
+            - { name: amqp, containerPort: 5672 }
+            - { name: management, containerPort: 15672 }
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 12
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/rabbitmq }
+          resources:
+            requests: { cpu: 100m, memory: 200Mi }
+            limits: { memory: 384Mi }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: minierp
+  labels: { app: rabbitmq, part-of: minierp }
+spec:
+  selector: { app: rabbitmq }
+  ports:
+    - { name: amqp, port: 5672, targetPort: 5672 }
+---
+# Interface de gestion RabbitMQ : http://localhost:15672 (Docker Desktop publie les LoadBalancer sur localhost)
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-ui
+  namespace: minierp
+  labels: { app: rabbitmq, part-of: minierp }
+spec:
+  type: LoadBalancer
+  selector: { app: rabbitmq }
+  ports:
+    - { name: management, port: 15672, targetPort: 15672 }

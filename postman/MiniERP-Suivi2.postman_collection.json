@@ -1,0 +1,852 @@
+{
+  "info": {
+    "_postman_id": "8ac2baa6-c680-440f-b282-30fccc910e53",
+    "name": "MiniERP Cloud - Suivi 2 (gRPC + SOAP + appels entre services)",
+    "description": "Suivi 2. Lancer dans l'ordre (Run collection). Les dossiers 1 et 2 passent par l'API Gateway (REST) et déclenchent les vrais appels gRPC et SOAP entre services. Le dossier 3 appelle le service SOAP directement (port 8096). Les requêtes gRPC se font avec l'onglet gRPC de Postman : voir docs/guide-postman-suivi2.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Préparation (login + données)",
+      "item": [
+        {
+          "name": "Login ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', j.accessToken);",
+                  "pm.collectionVariables.set('run', Date.now());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une catégorie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/categories",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test S2 {{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('categoryId', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un produit (stock 5, seuil 3, prix 20)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"S2-{{run}}\",\n  \"name\": \"Souris Suivi2\",\n  \"price\": 20,\n  \"costPrice\": 12,\n  \"stockQuantity\": 5,\n  \"minStockLevel\": 3,\n  \"categoryId\": {{categoryId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('productId', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un client (matricule valide)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/clients",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Client S2 {{run}}\",\n  \"email\": \"s2{{run}}@test.tn\",\n  \"fiscalNumber\": \"1234567A/M/000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('clientId', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un client (matricule FAUX)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/clients",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Client faux {{run}}\",\n  \"email\": \"bad{{run}}@test.tn\",\n  \"fiscalNumber\": \"ABC123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('badClientId', j.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. REST -> gRPC (inventory, analytics)",
+      "item": [
+        {
+          "name": "Vente de 2 SANS prix (gRPC GetProduct + ReserveStock + RecordSale, SOAP DeclarerFacture)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": {{clientId}},\n  \"items\": [\n    {\n      \"productId\": {{productId}},\n      \"quantity\": 2\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "sales-service appelle inventory-service en gRPC (GetProduct pour le prix, ReserveStock pour le stock), analytics-service en gRPC (RecordSale) puis einvoice-service en SOAP (DeclarerFacture)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('Prix repris du catalogue par gRPC : 2 x 20 = 40 HT', () => pm.expect(Number(j.totalHt)).to.eql(40));",
+                  "pm.test('Facture déclarée en SOAP', () => pm.expect(j.fiscalStatus).to.eql('DECLAREE'));",
+                  "pm.collectionVariables.set('saleId', j.id);",
+                  "pm.collectionVariables.set('declarationNumber', j.declarationNumber);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vérifier le stock : 5 -> 3 et stock bas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Stock = 3', () => pm.expect(j.stockQuantity).to.eql(3));",
+                  "pm.test('Stock bas', () => pm.expect(j.lowStock).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vente de 10 : stock insuffisant (gRPC FAILED_PRECONDITION -> 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": {{clientId}},\n  \"items\": [\n    {\n      \"productId\": {{productId}},\n      \"quantity\": 10\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));",
+                  "const j = pm.response.json();",
+                  "pm.test('Message clair', () => pm.expect(j.message).to.include('Stock insuffisant'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Produit inconnu (gRPC NOT_FOUND -> 404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": {{clientId}},\n  \"items\": [\n    {\n      \"productId\": 999999,\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Re-déclarer une facture déjà déclarée (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/sales/{{saleId}}/declare"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Annuler la vente (gRPC AddStock : remise en stock)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/sales/{{saleId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Statut ANNULEE', () => pm.expect(j.status).to.eql('ANNULEE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vérifier le stock : 3 -> 5",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Stock = 5', () => pm.expect(j.stockQuantity).to.eql(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un fournisseur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/suppliers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fournisseur S2 {{run}}\",\n  \"email\": \"f{{run}}@test.tn\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('supplierId', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une commande de 20",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/purchases",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierId\": {{supplierId}},\n  \"items\": [\n    {\n      \"productId\": {{productId}},\n      \"productName\": \"Souris Suivi2\",\n      \"quantity\": 20,\n      \"unitCost\": 12\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('purchaseId', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réceptionner la commande (purchase -> gRPC AddStock)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/purchases/{{purchaseId}}/receive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Statut RECUE', () => pm.expect(j.status).to.eql('RECUE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vérifier le stock : 5 -> 25",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Stock = 25', () => pm.expect(j.stockQuantity).to.eql(25));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. REST -> SOAP (einvoice) : facture rejetée",
+      "item": [
+        {
+          "name": "Vente à un client au matricule faux -> SOAP Fault -> REJETEE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": {{badClientId}},\n  \"items\": [\n    {\n      \"productId\": {{productId}},\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('Facture REJETEE', () => pm.expect(j.fiscalStatus).to.eql('REJETEE'));",
+                  "pm.test('Message du SOAP Fault', () => pm.expect(j.fiscalMessage).to.include('Matricule'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. SOAP direct (einvoice-service :8096)",
+      "item": [
+        {
+          "name": "WSDL (contrat)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{einvoiceUrl}}/ws/einvoice.wsdl",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('WSDL', () => pm.expect(pm.response.text()).to.include('wsdl:definitions'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CalculerTaxes (100 HT -> 120 TTC)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": "{{einvoiceUrl}}/ws",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"\n                  xmlns:e=\"http://minierp.tn/einvoice\">\n  <soapenv:Header/>\n  <soapenv:Body>\n    <e:CalculerTaxesRequest>\n      <e:montantHT>100.000</e:montantHT>\n    </e:CalculerTaxesRequest>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('TTC = 120', () => pm.expect(pm.response.text()).to.match(/montantTTC>120/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DeclarerFacture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": "{{einvoiceUrl}}/ws",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"\n                  xmlns:e=\"http://minierp.tn/einvoice\">\n  <soapenv:Header/>\n  <soapenv:Body>\n    <e:DeclarerFactureRequest>\n      <e:matriculeFiscalVendeur>1234567A/M/A/000</e:matriculeFiscalVendeur>\n      <e:matriculeFiscalClient>7654321B/N/000</e:matriculeFiscalClient>\n      <e:numeroFacture>FAC-POSTMAN-{{$timestamp}}</e:numeroFacture>\n      <e:dateFacture>2026-11-23</e:dateFacture>\n      <e:totalHT>150.000</e:totalHT>\n      <e:ligne>\n        <e:designation>Clavier</e:designation>\n        <e:quantite>3</e:quantite>\n        <e:prixUnitaireHT>50.000</e:prixUnitaireHT>\n      </e:ligne>\n    </e:DeclarerFactureRequest>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ACCEPTEE', () => pm.expect(pm.response.text()).to.include('ACCEPTEE'));",
+                  "const m = pm.response.text().match(/numeroDeclaration>([^<]+)</); if (m) pm.collectionVariables.set('declarationNumber', m[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ConsulterDeclaration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": "{{einvoiceUrl}}/ws",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"\n                  xmlns:e=\"http://minierp.tn/einvoice\">\n  <soapenv:Header/>\n  <soapenv:Body>\n    <e:ConsulterDeclarationRequest>\n      <e:numeroDeclaration>{{declarationNumber}}</e:numeroDeclaration>\n    </e:ConsulterDeclarationRequest>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ACCEPTEE', () => pm.expect(pm.response.text()).to.include('ACCEPTEE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SOAP Fault : montant négatif (MONTANT_NEGATIF)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": "{{einvoiceUrl}}/ws",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"\n                  xmlns:e=\"http://minierp.tn/einvoice\">\n  <soapenv:Header/>\n  <soapenv:Body>\n    <e:CalculerTaxesRequest>\n      <e:montantHT>-5</e:montantHT>\n    </e:CalculerTaxesRequest>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 500', () => pm.response.to.have.status(500));",
+                  "pm.test('SOAP Fault', () => pm.expect(pm.response.text()).to.include('Fault'));",
+                  "pm.test('Code MONTANT_NEGATIF', () => pm.expect(pm.response.text()).to.include('MONTANT_NEGATIF'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SOAP Fault : matricule invalide (MATRICULE_INVALIDE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": "{{einvoiceUrl}}/ws",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"\n                  xmlns:e=\"http://minierp.tn/einvoice\">\n  <soapenv:Header/>\n  <soapenv:Body>\n    <e:DeclarerFactureRequest>\n      <e:matriculeFiscalVendeur>1234567A/M/A/000</e:matriculeFiscalVendeur>\n      <e:matriculeFiscalClient>ABC123</e:matriculeFiscalClient>\n      <e:numeroFacture>FAC-FAUX-{{$timestamp}}</e:numeroFacture>\n      <e:dateFacture>2026-11-23</e:dateFacture>\n      <e:totalHT>10.000</e:totalHT>\n      <e:ligne>\n        <e:designation>Stylo</e:designation>\n        <e:quantite>1</e:quantite>\n        <e:prixUnitaireHT>10.000</e:prixUnitaireHT>\n      </e:ligne>\n    </e:DeclarerFactureRequest>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 500', () => pm.response.to.have.status(500));",
+                  "pm.test('SOAP Fault', () => pm.expect(pm.response.text()).to.include('Fault'));",
+                  "pm.test('Code MATRICULE_INVALIDE', () => pm.expect(pm.response.text()).to.include('MATRICULE_INVALIDE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SOAP Fault : déclaration inconnue (INCONNUE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": "{{einvoiceUrl}}/ws",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"\n                  xmlns:e=\"http://minierp.tn/einvoice\">\n  <soapenv:Header/>\n  <soapenv:Body>\n    <e:ConsulterDeclarationRequest>\n      <e:numeroDeclaration>DECL-0000</e:numeroDeclaration>\n    </e:ConsulterDeclarationRequest>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 500', () => pm.response.to.have.status(500));",
+                  "pm.test('SOAP Fault', () => pm.expect(pm.response.text()).to.include('Fault'));",
+                  "pm.test('Code INCONNUE', () => pm.expect(pm.response.text()).to.include('INCONNUE'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "einvoiceUrl",
+      "value": "http://localhost:8096"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "run",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "clientId",
+      "value": ""
+    },
+    {
+      "key": "badClientId",
+      "value": ""
+    },
+    {
+      "key": "saleId",
+      "value": ""
+    },
+    {
+      "key": "declarationNumber",
+      "value": ""
+    },
+    {
+      "key": "supplierId",
+      "value": ""
+    },
+    {
+      "key": "purchaseId",
+      "value": ""
+    }
+  ]
+}

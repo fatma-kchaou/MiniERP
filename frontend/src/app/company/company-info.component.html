@@ -1,0 +1,124 @@
+<div class="company-info-container">
+    <div class="header">
+        <div>
+            <h1>Entreprise</h1>
+            <p class="subtitle">En-tête des factures et matricule fiscal envoyé à la plateforme e-facture</p>
+        </div>
+        <button *ngIf="isAdmin && !editing && companyInfo" mat-flat-button color="primary" (click)="startEdit()">
+            <mat-icon>edit</mat-icon> Modifier
+        </button>
+    </div>
+
+    <div *ngIf="loading" class="loading">
+        <mat-spinner diameter="50"></mat-spinner>
+    </div>
+
+    <!-- Lecture -->
+    <div *ngIf="!loading && companyInfo && !editing" class="company-card">
+        <div class="company-hero">
+            <div class="company-monogram" aria-hidden="true">{{ companyInfo.name.charAt(0) }}</div>
+            <div class="company-identity">
+                <span class="company-eyebrow">Profil de l’entreprise</span>
+                <h2>{{ companyInfo.name }}</h2>
+                <p>{{ companyInfo.address || 'Adresse à compléter' }}</p>
+            </div>
+            <span class="profile-status"><i></i> Fiche active</span>
+        </div>
+        <div class="card-section">
+            <h2><mat-icon>business</mat-icon> Informations générales</h2>
+            <div class="info-grid">
+                <div class="info-field">
+                    <label>Raison sociale</label>
+                    <div class="value">{{ companyInfo.name }}</div>
+                </div>
+                <div class="info-field">
+                    <label><mat-icon>location_on</mat-icon> Adresse</label>
+                    <div class="value">{{ companyInfo.address || '—' }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-section">
+            <h2><mat-icon>assignment</mat-icon> Informations légales</h2>
+            <div class="info-grid">
+                <div class="info-field">
+                    <label><mat-icon>badge</mat-icon> Matricule fiscal (MF)</label>
+                    <div class="value">{{ companyInfo.nif }}</div>
+                </div>
+                <div class="info-field">
+                    <label><mat-icon>article</mat-icon> Registre de commerce (RC)</label>
+                    <div class="value">{{ companyInfo.rc || '—' }}</div>
+                </div>
+                <div class="info-field">
+                    <label><mat-icon>account_balance</mat-icon> Capital social</label>
+                    <div class="value">{{ companyInfo.capital || '—' }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-section">
+            <h2><mat-icon>contact_mail</mat-icon> Contact</h2>
+            <div class="info-grid">
+                <div class="info-field">
+                    <label><mat-icon>phone</mat-icon> Téléphone</label>
+                    <div class="value">{{ companyInfo.phone || '—' }}</div>
+                </div>
+                <div class="info-field">
+                    <label><mat-icon>email</mat-icon> E-mail</label>
+                    <div class="value">{{ companyInfo.email || '—' }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="note">
+            <mat-icon>info</mat-icon>
+            <span *ngIf="companyInfo.updatedAt">Dernière modification le {{ companyInfo.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+                par {{ companyInfo.updatedBy }}.</span>
+            <span *ngIf="!isAdmin"> Seul un administrateur peut modifier ces informations.</span>
+        </div>
+    </div>
+
+    <!-- Modification (ADMIN) -->
+    <form *ngIf="editing" class="company-card edit-form" [formGroup]="form" (ngSubmit)="save()">
+        <div class="card-section info-grid">
+            <div class="form-field">
+                <label for="name">Raison sociale *</label>
+                <input id="name" formControlName="name">
+            </div>
+            <div class="form-field">
+                <label for="address">Adresse</label>
+                <input id="address" formControlName="address">
+            </div>
+            <div class="form-field">
+                <label for="nif">Matricule fiscal *</label>
+                <input id="nif" formControlName="nif" placeholder="1234567A/M/A/000">
+                <small *ngIf="form.get('nif')?.touched && form.get('nif')?.invalid" class="field-error">
+                    Format attendu : 1234567A/M/A/000 ou 1234567A/M/000
+                </small>
+            </div>
+            <div class="form-field">
+                <label for="rc">Registre de commerce</label>
+                <input id="rc" formControlName="rc">
+            </div>
+            <div class="form-field">
+                <label for="capital">Capital social</label>
+                <input id="capital" formControlName="capital">
+            </div>
+            <div class="form-field">
+                <label for="phone">Téléphone</label>
+                <input id="phone" formControlName="phone">
+            </div>
+            <div class="form-field">
+                <label for="email">E-mail</label>
+                <input id="email" type="email" formControlName="email">
+            </div>
+        </div>
+        <div class="card-section actions">
+            <span *ngIf="error" class="field-error">{{ error }}</span>
+            <button type="button" mat-stroked-button (click)="editing = false" [disabled]="saving">Annuler</button>
+            <button type="submit" mat-flat-button color="primary" [disabled]="saving">
+                {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
+            </button>
+        </div>
+    </form>
+</div>

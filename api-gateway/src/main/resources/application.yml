@@ -1,0 +1,93 @@
+# API Gateway : point d'entrée unique du front Angular et de Postman.
+# Les adresses des services viennent des variables d'environnement (.env en local, noms DNS Docker en conteneur).
+spring:
+  application:
+    name: api-gateway
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  cloud:
+    gateway:
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 10s
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+            allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+            allowedHeaders: "*"
+            exposedHeaders: [Location]
+            allowCredentials: true
+      routes:
+        - id: auth-service
+          uri: ${AUTH_SERVICE_URL:http://localhost:8091}
+          predicates: [ "Path=/api/v1/auth/**,/api/v1/users/**" ]
+        - id: sales-service
+          uri: ${SALES_SERVICE_URL:http://localhost:8092}
+          predicates: [ "Path=/api/v1/clients/**,/api/v1/sales/**,/api/v1/orders,/api/v1/orders/**,/api/v1/company" ]
+        - id: purchase-service
+          uri: ${PURCHASE_SERVICE_URL:http://localhost:8093}
+          predicates: [ "Path=/api/v1/suppliers/**,/api/v1/purchases/**" ]
+        - id: inventory-service
+          uri: ${INVENTORY_SERVICE_URL:http://localhost:8094}
+          predicates: [ "Path=/api/v1/products/**,/api/v1/categories/**,/api/v1/catalog/**" ]
+        - id: analytics-service
+          uri: ${ANALYTICS_SERVICE_URL:http://localhost:8095}
+          predicates: [ "Path=/api/v1/analytics/**,/api/v1/recommendations/**" ]
+        # Documentation OpenAPI de chaque service, regroupée dans le Swagger UI de la gateway
+        - id: auth-docs
+          uri: ${AUTH_SERVICE_URL:http://localhost:8091}
+          predicates: [ "Path=/docs/auth/v3/api-docs" ]
+          filters: [ "RewritePath=/docs/auth/(?<p>.*), /$\\{p}" ]
+        - id: sales-docs
+          uri: ${SALES_SERVICE_URL:http://localhost:8092}
+          predicates: [ "Path=/docs/sales/v3/api-docs" ]
+          filters: [ "RewritePath=/docs/sales/(?<p>.*), /$\\{p}" ]
+        - id: purchase-docs
+          uri: ${PURCHASE_SERVICE_URL:http://localhost:8093}
+          predicates: [ "Path=/docs/purchase/v3/api-docs" ]
+          filters: [ "RewritePath=/docs/purchase/(?<p>.*), /$\\{p}" ]
+        - id: inventory-docs
+          uri: ${INVENTORY_SERVICE_URL:http://localhost:8094}
+          predicates: [ "Path=/docs/inventory/v3/api-docs" ]
+          filters: [ "RewritePath=/docs/inventory/(?<p>.*), /$\\{p}" ]
+        - id: analytics-docs
+          uri: ${ANALYTICS_SERVICE_URL:http://localhost:8095}
+          predicates: [ "Path=/docs/analytics/v3/api-docs" ]
+          filters: [ "RewritePath=/docs/analytics/(?<p>.*), /$\\{p}" ]
+
+server:
+  port: ${GATEWAY_PORT:8090}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    persist-authorization: true   # le jeton reste quand on change de service
+    urls:
+      - name: auth-service
+        url: /docs/auth/v3/api-docs
+      - name: sales-service
+        url: /docs/sales/v3/api-docs
+      - name: purchase-service
+        url: /docs/purchase/v3/api-docs
+      - name: inventory-service
+        url: /docs/inventory/v3/api-docs
+      - name: analytics-service (IA)
+        url: /docs/analytics/v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      enabled: true
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{36} - %msg%n"

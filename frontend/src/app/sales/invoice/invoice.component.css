@@ -1,0 +1,87 @@
+:host { display: block; color: #152033; }
+
+.invoice-page { max-width: 860px; margin: 24px auto 48px; padding: 0 16px; }
+
+/* Boutons (masqués à l'impression) */
+.invoice-actions { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.btn-primary, .btn-secondary { padding: 10px 18px; border-radius: 10px; font: 600 14px/1 inherit; cursor: pointer; border: 1px solid transparent; }
+.btn-primary { background: #123c3b; color: #fff; }
+.btn-primary:hover { background: #174b49; }
+.btn-secondary { background: transparent; color: #123c3b; border-color: #cfd8d6; }
+.btn-secondary:hover { background: #eef3f2; }
+
+/* La feuille */
+.invoice { position: relative; overflow: hidden; background: #fff; border: 1px solid #e3e8e7; border-radius: 12px;
+  padding: 44px 48px; box-shadow: 0 10px 30px rgba(20, 32, 48, .08); }
+.lbl { display: inline-block; min-width: 26px; font-weight: 700; color: #63758f; font-size: 11px; letter-spacing: .04em; }
+.muted { color: #63758f; }
+p { margin: 2px 0; }
+
+/* En-tête */
+.inv-header { display: flex; justify-content: space-between; gap: 32px; padding-bottom: 22px; border-bottom: 2px solid #123c3b; }
+.seller h1 { margin: 0 0 6px; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; color: #123c3b; }
+.seller p { font-size: 13px; line-height: 1.55; }
+.doc { text-align: right; min-width: 240px; }
+.doc-title { font-size: 12px; font-weight: 700; letter-spacing: .25em; color: #9a7b3e; }
+.doc-number { font-family: Georgia, 'Times New Roman', serif; font-size: 24px; font-weight: 700; margin: 4px 0 10px; }
+.doc-meta { margin-left: auto; border-collapse: collapse; font-size: 13px; }
+.doc-meta th { text-align: left; padding: 3px 12px 3px 0; color: #63758f; font-weight: 600; }
+.doc-meta td { text-align: right; padding: 3px 0; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f3ef; color: #0d756d; font-weight: 700; font-size: 12px; }
+.badge-bad { background: #fbe9e5; color: #b4462f; }
+
+/* Client et fiscalité */
+.parties { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin: 24px 0; }
+.party { border: 1px solid #e3e8e7; border-radius: 10px; padding: 14px 16px; font-size: 13px; }
+.party-title { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #63758f; margin-bottom: 6px; }
+.party-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.fiscal-status { display: inline-block; font-weight: 700; padding: 3px 10px; border-radius: 6px; margin-bottom: 6px; background: #f1f3f5; }
+.fs-DECLAREE { background: #e3f3ef; color: #0d756d; }
+.fs-REJETEE { background: #fbe9e5; color: #b4462f; }
+.fs-EN_ATTENTE_DECLARATION { background: #fbf3e1; color: #9a6b12; }
+
+/* Lignes */
+.lines { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lines thead th { background: #123c3b; color: #fff; font-weight: 600; padding: 10px; text-align: left; }
+.lines thead th:first-child { border-radius: 8px 0 0 8px; }
+.lines thead th:last-child { border-radius: 0 8px 8px 0; }
+.lines td { padding: 11px 10px; border-bottom: 1px solid #e9edec; vertical-align: top; }
+.lines tbody tr:nth-child(even) td { background: #f8faf9; }
+.num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c-num { width: 32px; color: #63758f; }
+.designation { font-weight: 600; }
+.strong { font-weight: 700; }
+.currency-note { font-size: 11px; color: #63758f; margin-top: 6px; }
+
+/* Totaux */
+.summary { display: grid; grid-template-columns: 1fr 300px; gap: 24px; margin-top: 18px; align-items: start; }
+.in-words .words { font-style: italic; font-size: 14px; line-height: 1.5; }
+.totals { width: 100%; border-collapse: collapse; font-size: 14px; }
+.totals th { text-align: left; font-weight: 500; color: #46566c; padding: 7px 0; border-bottom: 1px solid #e9edec; }
+.totals td { text-align: right; padding: 7px 0; border-bottom: 1px solid #e9edec; font-variant-numeric: tabular-nums; }
+.totals .grand th, .totals .grand td { background: #123c3b; color: #fff; font-size: 16px; font-weight: 700; padding: 12px; border: 0; }
+.totals .grand th { border-radius: 8px 0 0 8px; }
+.totals .grand td { border-radius: 0 8px 8px 0; white-space: nowrap; }
+
+.inv-footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid #e3e8e7; text-align: center; font-size: 12px; }
+
+/* Facture annulée */
+.watermark { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-size: 110px; font-weight: 800;
+  color: rgba(180, 70, 47, .12); pointer-events: none; letter-spacing: .1em; }
+
+@media (max-width: 700px) {
+  .invoice { padding: 24px 18px; }
+  .inv-header, .summary, .parties { display: block; }
+  .doc { text-align: left; margin-top: 16px; } .doc-meta { margin-left: 0; }
+  .party { margin-bottom: 12px; }
+  .lines { font-size: 12px; }
+}
+
+/* Impression : seule la feuille, sans ombre ni cadre ; couleurs conservées */
+@media print {
+  .no-print { display: none !important; }
+  .invoice-page { max-width: none; margin: 0; padding: 0; }
+  .invoice { border: 0; border-radius: 0; box-shadow: none; padding: 14mm 14mm 12mm; }
+  .invoice, .invoice * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lines tr, .totals, .parties { break-inside: avoid; }
+}

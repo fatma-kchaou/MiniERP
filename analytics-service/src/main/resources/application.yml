@@ -1,0 +1,93 @@
+# Configuration externalisée : toutes les valeurs viennent des variables d'environnement
+# (fichier .env à la racine du projet en local, variables Docker en conteneur).
+# Les valeurs après ":" sont des valeurs par défaut de développement, sans aucun secret.
+spring:
+  application:
+    name: analytics-service
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: ${ERP_ANALYTICS_DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/erp_analytics}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    show-sql: ${JPA_SHOW_SQL:false}
+  # Messagerie asynchrone : abonnement à l'événement VenteCreee (file analytics.ventes)
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:minierp}
+    password: ${RABBITMQ_PASSWORD:}
+    connection-timeout: 2s
+    listener:
+      simple:
+        auto-startup: ${RABBITMQ_LISTENER_ENABLED:true}
+        default-requeue-rejected: false   # message illisible : pas de boucle infinie de relivraison
+        retry:
+          enabled: true                   # erreur passagère (ex. base) : 3 essais espacés avant abandon
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+
+server:
+  port: ${ANALYTICS_SERVICE_PORT:8095}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  health:
+    rabbit:
+      enabled: false   # RabbitMQ en panne ne rend pas analytics-service « unhealthy »
+  info:
+    env:
+      enabled: true
+
+info:
+  service: analytics-service
+  description: "Statistiques de ventes (gRPC) et IA : prévision, anomalies, synthèse (REST + gRPC)"
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    version: openapi_3_0    # version du format OpenAPI produit : 3.0.1
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level [%X{traceId:-}] %logger{36} - %msg%n"
+
+# API externe Google Gemini (GeminiClient) : la clé GEMINI_API_KEY est dans .env (jamais commitée).
+# Circuit breaker : si 50 % des 4 derniers appels échouent, on n'appelle plus Gemini pendant 30 s (repli direct).
+resilience4j:
+  circuitbreaker:
+    instances:
+      gemini:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 4
+        minimum-number-of-calls: 2
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: ${GEMINI_CB_OPEN_SECONDS:30}s
+        permitted-number-of-calls-in-half-open-state: 1
+        register-health-indicator: false
+
+# Serveur gRPC (contrat src/main/proto/analytics.proto)
+grpc:
+  server:
+    port: ${ANALYTICS_GRPC_PORT:9095}
+    reflection-service-enabled: true
+  # Client gRPC vers inventory-service (US-75 : stock actuel pour les suggestions de réapprovisionnement)
+  client:
+    inventory:
+      address: ${INVENTORY_GRPC_ADDRESS:static://localhost:9094}
+      negotiation-type: plaintext

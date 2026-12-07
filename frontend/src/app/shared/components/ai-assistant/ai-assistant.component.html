@@ -1,0 +1,49 @@
+<button #trigger *ngIf="!assistant.open() && !formOpen()" type="button" class="ai-launch ai-dock" (click)="open()"
+        aria-controls="minierp-ai-panel" aria-expanded="false" aria-label="Ouvrir l'assistant IA">
+  <mat-icon>auto_awesome</mat-icon><span class="ai-dock-label">Assistant IA</span>
+</button>
+
+<aside *ngIf="assistant.open()" id="minierp-ai-panel" class="ai-panel" role="region" aria-labelledby="minierp-ai-title">
+  <header class="ai-header">
+    <span class="ai-symbol"><mat-icon>auto_awesome</mat-icon></span>
+    <div><h2 id="minierp-ai-title">MiniERP AI</h2><p>Assistant métier intelligent</p></div>
+    <button *ngIf="assistant.messages().length" type="button" class="ai-close ai-new" (click)="assistant.reset()" aria-label="Nouvelle conversation" title="Nouvelle conversation"><mat-icon>add_comment</mat-icon></button>
+    <button type="button" class="ai-close" (click)="close()" aria-label="Fermer l'assistant IA"><mat-icon>close</mat-icon></button>
+  </header>
+
+  <div class="ai-body" #body>
+    <ng-container *ngIf="!assistant.messages().length">
+      <section class="ai-intro">
+        <span>Intelligence opérationnelle</span>
+        <h3>Comment vous aider&nbsp;?</h3>
+        <p>Explorez vos données et simplifiez vos décisions.</p>
+      </section>
+      <p *ngIf="!assistant.allowed()" class="ai-locked"><mat-icon>lock</mat-icon>L'assistant est réservé aux rôles ADMIN et MANAGER.</p>
+      <div class="ai-suggestions" aria-label="Suggestions de questions">
+        <button *ngFor="let suggestion of suggestions" type="button" (click)="choose(suggestion.question)" [disabled]="!assistant.allowed()">
+          <span class="suggestion-icon"><mat-icon>{{ suggestion.icon }}</mat-icon></span>
+          <strong>{{ suggestion.title }}</strong>
+          <mat-icon class="arrow">north_east</mat-icon>
+        </button>
+      </div>
+    </ng-container>
+
+    <div class="ai-thread" *ngIf="assistant.messages().length" aria-live="polite">
+      <div *ngFor="let m of assistant.messages()" class="ai-msg" [class.user]="m.role === 'user'" [class.error]="m.error">
+        <p>{{ m.text }}</p>
+        <small *ngIf="m.source === 'GEMINI'">Gemini · données de votre ERP</small>
+        <small *ngIf="m.source === 'REGLES'">Réponse automatique (Gemini indisponible)</small>
+      </div>
+      <div *ngIf="assistant.sending()" class="ai-msg ai-typing" aria-label="L'assistant écrit"><i></i><i></i><i></i></div>
+    </div>
+  </div>
+
+  <footer class="ai-footer">
+    <form class="ai-form" (submit)="$event.preventDefault(); send()">
+      <textarea #questionInput [value]="assistant.draft()" (input)="updateDraft($event)" (keydown)="onKeydown($event)" rows="1"
+                [disabled]="!assistant.allowed()" maxlength="500" placeholder="Posez votre question." aria-label="Votre question"></textarea>
+      <button type="submit" [disabled]="!assistant.canSend()" aria-label="Envoyer la question" title="Envoyer (Entrée)"><mat-icon>arrow_upward</mat-icon></button>
+    </form>
+    <p class="ai-status" [ngClass]="statusClass()"><i></i>{{ statusText() }}</p>
+  </footer>
+</aside>

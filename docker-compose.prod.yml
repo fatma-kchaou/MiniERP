@@ -1,0 +1,47 @@
+# =============================================================================
+# MiniERP Cloud : surcouche PRODUCTION pour un serveur (VPS).
+# Le front est héberge sur Vercel : ce fichier ne lance que le backend.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Ce que change cette surcouche :
+#  - frontend et backend (monolithe) ne sont pas lancés (profil "off") ;
+#  - plus aucun port publié (base, RabbitMQ, gRPC, SOAP, gateway restent dans le réseau Docker) ;
+#  - Caddy est la seule porte d'entrée : HTTPS automatique (80/443) vers api-gateway ;
+#  - redémarrage automatique des conteneurs (unless-stopped).
+# =============================================================================
+
+services:
+  frontend: { profiles: ["off"] }
+  backend:  { profiles: ["off"] }
+
+  postgres:          { restart: unless-stopped, ports: !reset [] }
+  rabbitmq:          { restart: unless-stopped, ports: !reset [] }
+  inventory-service: { restart: unless-stopped, ports: !reset [] }
+  analytics-service: { restart: unless-stopped, ports: !reset [] }
+  einvoice-service:  { restart: unless-stopped, ports: !reset [] }
+  api-gateway:       { restart: unless-stopped, ports: !reset [] }
+  auth-service:      { restart: unless-stopped }
+  sales-service:     { restart: unless-stopped }
+  purchase-service:  { restart: unless-stopped }
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: minierp-caddy
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Remplir API_DOMAIN dans .env (ex. api.monsite.tn)}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data              # certificats HTTPS (à conserver)
+      - caddy-config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    networks: [minierp-net]
+    depends_on:
+      api-gateway: { condition: service_healthy }
+
+volumes:
+  caddy-data:
+  caddy-config:

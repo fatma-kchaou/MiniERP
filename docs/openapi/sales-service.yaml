@@ -1,0 +1,366 @@
+openapi: 3.0.1
+info:
+  title: MiniERP - sales-service
+  description: "Clients, ventes et paiements"
+  contact:
+    name: MiniERP Cloud - mini-projet SOA 2026
+  version: v1
+servers:
+- url: http://localhost:8090
+  description: Via l'API Gateway (JWT requis)
+- url: http://localhost:8092
+  description: Service en direct (développement)
+security:
+- bearerAuth: []
+tags:
+- name: Clients
+  description: Gestion des clients
+- name: Ventes
+  description: Caisse et historique des ventes
+paths:
+  /api/v1/clients/{id}:
+    get:
+      tags:
+      - Clients
+      summary: Détail d'un client
+      operationId: get_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Client introuvable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+    put:
+      tags:
+      - Clients
+      summary: Modifier un client
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+    delete:
+      tags:
+      - Clients
+      summary: Supprimer un client
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "409":
+          description: Le client a des ventes
+        "204":
+          description: No Content
+  /api/v1/sales:
+    get:
+      tags:
+      - Ventes
+      summary: Historique des ventes (filtre optionnel par client)
+      operationId: list
+      parameters:
+      - name: clientId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SaleResponse"
+    post:
+      tags:
+      - Ventes
+      summary: Enregistrer une vente
+      description: "Calcule HT, TVA, timbre fiscal et TTC. Au Suivi 2, la vente ré\
+        servera aussi le stock (gRPC) et déclarera la facture (SOAP)."
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaleRequest"
+        required: true
+      responses:
+        "201":
+          description: Vente créée
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SaleResponse"
+        "404":
+          description: Client introuvable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SaleResponse"
+        "400":
+          description: Données invalides
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SaleResponse"
+  /api/v1/clients:
+    get:
+      tags:
+      - Clients
+      summary: Lister les clients (filtre optionnel par nom)
+      operationId: list_1
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClientResponse"
+    post:
+      tags:
+      - Clients
+      summary: Créer un client
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientRequest"
+        required: true
+      responses:
+        "201":
+          description: Client créé (en-tête Location)
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+        "409":
+          description: E-mail déjà utilisé
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+        "400":
+          description: Données invalides
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+  /api/v1/sales/{id}/cancel:
+    patch:
+      tags:
+      - Ventes
+      summary: Annuler une vente
+      operationId: cancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "409":
+          description: Vente déjà annulée
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SaleResponse"
+  /api/v1/sales/{id}:
+    get:
+      tags:
+      - Ventes
+      summary: Détail d'une vente
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Vente introuvable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SaleResponse"
+components:
+  schemas:
+    ClientRequest:
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          maxLength: 120
+          minLength: 0
+          type: string
+          example: Société Carthage SARL
+        email:
+          type: string
+          example: contact@carthage.tn
+        phone:
+          maxLength: 30
+          minLength: 0
+          type: string
+          example: +216 71 000 000
+        address:
+          type: string
+          example: "12 rue de Marseille, Tunis"
+        fiscalNumber:
+          maxLength: 30
+          minLength: 0
+          type: string
+          example: 1234567A/M/000
+    ClientResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        fiscalNumber:
+          type: string
+    SaleItemRequest:
+      required:
+      - productId
+      - quantity
+      - unitPrice
+      type: object
+      properties:
+        productId:
+          type: integer
+          format: int64
+          example: 1
+        productName:
+          maxLength: 150
+          minLength: 0
+          type: string
+          example: Clavier USB
+        quantity:
+          minimum: 1
+          type: integer
+          format: int32
+          example: 2
+        unitPrice:
+          minimum: 0.0
+          exclusiveMinimum: true
+          type: number
+          example: 45.5
+    SaleRequest:
+      required:
+      - clientId
+      - items
+      type: object
+      properties:
+        clientId:
+          type: integer
+          format: int64
+          example: 1
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaleItemRequest"
+    SaleItemResponse:
+      type: object
+      properties:
+        productId:
+          type: integer
+          format: int64
+        productName:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+        unitPrice:
+          type: number
+        lineHt:
+          type: number
+    SaleResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        invoiceNumber:
+          type: string
+        clientId:
+          type: integer
+          format: int64
+        clientName:
+          type: string
+        cashierEmail:
+          type: string
+        saleDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - VALIDEE
+          - ANNULEE
+        totalHt:
+          type: number
+        totalTva:
+          type: number
+        stampDuty:
+          type: number
+        totalTtc:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaleItemResponse"
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

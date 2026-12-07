@@ -1,0 +1,71 @@
+<div *ngIf="isAuthRoute" class="auth-layout"><router-outlet></router-outlet></div>
+
+<mat-sidenav-container *ngIf="!isAuthRoute" class="erp-shell">
+  <mat-sidenav #sidenav id="main-navigation" [mode]="sidenavMode" [(opened)]="opened" class="erp-sidebar" [class.is-collapsed]="collapsed">
+    <div class="sidebar-brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="brand-label">MiniERP <strong>Cloud</strong></span>
+      <button type="button" class="collapse-button" (click)="toggleNavigation(sidenav)" aria-label="Réduire la navigation">
+        <mat-icon>{{ collapsed ? 'keyboard_double_arrow_right' : 'keyboard_double_arrow_left' }}</mat-icon>
+      </button>
+    </div>
+
+    <div class="workspace-card">
+      <span class="workspace-avatar">M</span>
+      <span class="workspace-copy"><strong>Espace entreprise</strong><small>Administration</small></span>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Navigation principale">
+      <span class="nav-group">Espace de travail</span>
+      <a routerLink="/dashboard" routerLinkActive="active"><mat-icon>space_dashboard</mat-icon><span>Vue d'ensemble</span></a>
+
+      <span class="nav-group">Opérations</span>
+      <a routerLink="/sales/pos" routerLinkActive="active"><mat-icon>point_of_sale</mat-icon><span>Caisse (POS)</span></a>
+      <a routerLink="/sales/history" routerLinkActive="active"><mat-icon>receipt_long</mat-icon><span>Ventes et factures</span></a>
+      <a *ngIf="isManager()" routerLink="/purchases" routerLinkActive="active"><mat-icon>shopping_cart</mat-icon><span>Achats</span></a>
+      <a routerLink="/inventory" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}"><mat-icon>inventory_2</mat-icon><span>Produits</span></a>
+      <a routerLink="/inventory/categories" routerLinkActive="active"><mat-icon>sell</mat-icon><span>Catégories</span></a>
+      <a routerLink="/clients" routerLinkActive="active"><mat-icon>groups</mat-icon><span>Clients</span></a>
+
+      <ng-container *ngIf="isManager()">
+        <span class="nav-group">Pilotage</span>
+        <a routerLink="/analytics" routerLinkActive="active"><mat-icon>bar_chart</mat-icon><span>Rapports</span></a>
+        <a routerLink="/ai" routerLinkActive="active"><mat-icon>auto_awesome</mat-icon><span>IA : prévisions</span></a>
+      </ng-container>
+
+      <span class="nav-group">Administration</span>
+      <a *ngIf="isAdmin()" routerLink="/users" routerLinkActive="active"><mat-icon>manage_accounts</mat-icon><span>Utilisateurs</span></a>
+      <a routerLink="/company" routerLinkActive="active"><mat-icon>apartment</mat-icon><span>Entreprise</span></a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="profile-menu" *ngIf="profileMenuOpen">
+        <a routerLink="/company" (click)="closeProfileMenu()"><mat-icon>apartment</mat-icon><span>Entreprise</span></a>
+        <button type="button" (click)="showHelp()"><mat-icon>help_outline</mat-icon><span>Aide</span></button>
+        <button type="button" class="danger" (click)="logout()"><mat-icon>logout</mat-icon><span>Déconnexion</span></button>
+      </div>
+      <button type="button" class="user-card" (click)="toggleProfileMenu()" [attr.aria-expanded]="profileMenuOpen" aria-label="Ouvrir le menu du profil">
+        <span class="user-avatar">{{ userInitial() }}</span>
+        <span><strong>{{ username() }}</strong><small *ngIf="roleLabel() !== username()">{{ roleLabel() }}</small></span>
+        <mat-icon class="profile-more">more_horiz</mat-icon>
+      </button>
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="erp-main">
+    <header class="erp-topbar">
+      <button type="button" class="topbar-toggle" (click)="toggleNavigation(sidenav)" aria-label="Afficher ou masquer la navigation" aria-controls="main-navigation" [attr.aria-expanded]="sidenavMode === 'over' ? opened : !collapsed"><mat-icon>menu</mat-icon></button>
+      <div class="breadcrumb"><span>Espace de travail</span><mat-icon>chevron_right</mat-icon><strong>{{ currentPage }}</strong></div>
+      <div class="header-theme-switch" role="group" aria-label="Thème de l’application">
+        <span class="theme-indicator" [class.dark]="themeService.preference() === 'dark'" aria-hidden="true"></span>
+        <button type="button" (click)="setTheme('light')" [class.active]="themeService.preference() !== 'dark'" [attr.aria-pressed]="themeService.preference() !== 'dark'" aria-label="Activer le mode clair" title="Mode clair"><mat-icon>light_mode</mat-icon></button>
+        <button type="button" (click)="setTheme('dark')" [class.active]="themeService.preference() === 'dark'" [attr.aria-pressed]="themeService.preference() === 'dark'" aria-label="Activer le mode sombre" title="Mode sombre"><mat-icon>dark_mode</mat-icon></button>
+      </div>
+    </header>
+    <mat-progress-bar *ngIf="loading$ | async" mode="indeterminate" color="accent"></mat-progress-bar>
+    <main class="erp-page"><router-outlet></router-outlet></main>
+  </mat-sidenav-content>
+</mat-sidenav-container>
+
+<app-ai-assistant *ngIf="!isAuthRoute"></app-ai-assistant>
+<app-toast-container></app-toast-container>

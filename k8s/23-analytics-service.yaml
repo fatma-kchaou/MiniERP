@@ -1,0 +1,79 @@
+# analytics-service — serveur gRPC (statistiques) + REST (IA) + abonné RabbitMQ
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics-service
+  namespace: minierp
+  labels: { app: analytics-service, part-of: minierp }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: analytics-service }
+  template:
+    metadata:
+      labels: { app: analytics-service, part-of: minierp }
+    spec:
+      enableServiceLinks: false                # pas de variables auto « AUTH_SERVICE_PORT=tcp://… » (conflit avec nos ports)
+      initContainers:
+        - name: attendre-postgres
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z postgres 5432; do echo 'attente de postgres:5432'; sleep 3; done"]
+        - name: attendre-rabbitmq
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z rabbitmq 5672; do echo 'attente de rabbitmq:5672'; sleep 3; done"]
+      containers:
+        - name: analytics-service
+          image: minierp/analytics-service:1.0.0
+          imagePullPolicy: IfNotPresent      # image construite en local par « docker compose build »
+          envFrom:
+            - secretRef: { name: minierp-env }   # le .env (comme env_file dans Docker Compose)
+          env:                                 # valeurs propres à Kubernetes (remplacent celles du .env)
+            - { name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED, value: "true" }
+            - { name: DB_HOST, value: postgres }
+            - { name: DB_PORT, value: "5432" }
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: minierp-env
+                  key: DOCKER_DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minierp-env
+                  key: DOCKER_DB_PASSWORD
+            - { name: ANALYTICS_SERVICE_PORT, value: "8095" }
+            - { name: ANALYTICS_GRPC_PORT, value: "9095" }
+            - { name: INVENTORY_GRPC_ADDRESS, value: "static://inventory-service:9094" }
+            - { name: RABBITMQ_HOST, value: "rabbitmq" }
+            - { name: RABBITMQ_PORT, value: "5672" }
+          ports:
+            - { name: http, containerPort: 8095 }
+            - { name: grpc, containerPort: 9095 }
+          startupProbe:                        # Spring Boot démarre en 30 à 90 s
+            httpGet: { path: /actuator/health/liveness, port: 8095 }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:                      # le Service n'envoie du trafic que si le pod est prêt
+            httpGet: { path: /actuator/health/readiness, port: 8095 }
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:                       # pod bloqué -> redémarré automatiquement
+            httpGet: { path: /actuator/health/liveness, port: 8095 }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 320Mi }
+            limits: { memory: 640Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics-service            # nom DNS utilisé par les autres services (comme dans Docker Compose)
+  namespace: minierp
+  labels: { app: analytics-service, part-of: minierp }
+spec:
+  type: ClusterIP
+  selector: { app: analytics-service }
+  ports:
+    - { name: http, port: 8095, targetPort: 8095 }
+    - { name: grpc, port: 9095, targetPort: 9095 }

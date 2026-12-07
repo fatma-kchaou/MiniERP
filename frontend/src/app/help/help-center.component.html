@@ -1,0 +1,94 @@
+<section class="help-center" *ngIf="!active; else articleView">
+  <div class="help-eyebrow">Ressources · Guide utilisateur</div>
+  <h1>Centre d’aide.</h1>
+  <p class="help-subtitle">Tout ce qu’il faut savoir pour maîtriser MiniERP Cloud.</p>
+
+  <section class="help-hero">
+    <div>
+      <div class="help-eyebrow">Votre guide, à chaque étape</div>
+      <h2>Comment pouvons-nous vous aider&nbsp;?</h2>
+      <p>Retrouvez les réponses, les procédures et les bonnes pratiques pour votre activité.</p>
+      <label class="help-search">
+        <mat-icon>search</mat-icon>
+        <input #searchInput type="search" [(ngModel)]="query" placeholder="Rechercher un guide, une action, un mot-clé…" aria-label="Rechercher dans le guide">
+        <kbd>Ctrl K</kbd>
+      </label>
+    </div>
+    <div class="book-art" aria-hidden="true">
+      <svg viewBox="0 0 150 150"><path d="M22 38Q50 29 75 47Q100 29 128 38V112Q100 104 75 123Q50 104 22 112ZM75 47V123M34 54l27 7m-27 9 27 7m-27 9 27 7m28-32 27-7m-27 23 27-7m-27 23 27-7"/><path d="M113 13v14m-7-7h14M19 125v12m-6-6h12"/></svg>
+    </div>
+  </section>
+
+  <ng-container *ngIf="!query.trim()">
+    <div class="section-heading"><h2>Bien démarrer.</h2><span>Les essentiels</span></div>
+    <div class="quick-grid">
+      <button type="button" class="feature-card" (click)="open(articles[0])">
+        <span class="feature-icon"><mat-icon>menu_book</mat-icon></span>
+        <span><span class="help-eyebrow">Parcours découverte</span><strong>Votre première prise en main</strong><small>Les repères pour commencer sereinement.</small></span>
+        <mat-icon class="card-arrow">arrow_forward</mat-icon>
+      </button>
+      <section class="quick-links">
+        <div class="help-eyebrow">Accès rapides</div>
+        <button type="button" (click)="open(articles[2])">Enregistrer une vente <mat-icon>arrow_forward</mat-icon></button>
+        <button type="button" (click)="open(articles[5])">Créer et consulter un produit <mat-icon>arrow_forward</mat-icon></button>
+        <button type="button" (click)="open(articles[4])" *ngIf="visibleArticles.includes(articles[4])">Préparer une commande fournisseur <mat-icon>arrow_forward</mat-icon></button>
+      </section>
+    </div>
+  </ng-container>
+
+  <div class="section-heading"><h2>{{ query.trim() ? 'Résultats de recherche.' : 'Explorer les guides.' }}</h2><span>{{ results.length }} rubrique(s)</span></div>
+  <div class="guide-grid" *ngIf="results.length; else noResults">
+    <button type="button" class="guide-card" *ngFor="let article of results; trackBy: trackBySlug" (click)="open(article)">
+      <span class="guide-icon"><mat-icon>{{ article.icon }}</mat-icon></span>
+      <span><strong>{{ article.title }}</strong><small>{{ article.description }}</small><em>Consulter le guide</em></span>
+      <mat-icon class="card-arrow">north_east</mat-icon>
+    </button>
+  </div>
+  <ng-template #noResults><div class="empty-state"><mat-icon>search_off</mat-icon><strong>Aucun guide trouvé</strong><span>Essayez un autre mot-clé ou une action différente.</span></div></ng-template>
+  <footer class="help-footer">MiniERP Cloud · Guide utilisateur intégré</footer>
+</section>
+
+<ng-template #articleView>
+  <section class="help-center article-page" *ngIf="active as article">
+    <button type="button" class="back-link" (click)="home()"><mat-icon>arrow_back</mat-icon> Tous les guides</button>
+    <div class="article-layout">
+      <nav class="article-nav" aria-label="Guides utilisateur">
+        <h2>Documentation</h2>
+        <button type="button" *ngFor="let item of visibleArticles; trackBy: trackBySlug" [class.current]="item.slug === article.slug" (click)="open(item)">{{ item.title }}</button>
+      </nav>
+
+      <article class="article-content">
+        <div class="help-eyebrow">Guide utilisateur / {{ article.title }}</div>
+        <h1>{{ article.heading }}</h1>
+        <p class="article-lead">{{ article.description }}</p>
+
+        <section id="prerequisites" class="callout prerequisites"><mat-icon>verified_user</mat-icon><div><strong>Avant de commencer</strong><ul><li *ngFor="let item of article.prerequisites">{{ item }}</li></ul></div></section>
+
+        <h2 id="steps">Les étapes à suivre.</h2>
+        <ol class="steps"><li *ngFor="let step of article.steps"><span>{{ step }}</span></li></ol>
+
+        <h2 id="verification">Vérifier le résultat.</h2>
+        <p>{{ article.verification }}</p>
+
+        <section *ngIf="article.warning" id="warning" class="callout warning"><mat-icon>warning_amber</mat-icon><div><strong>Attention</strong><p>{{ article.warning }}</p></div></section>
+        <section id="tip" class="callout tip"><mat-icon>lightbulb_outline</mat-icon><div><strong>Conseil</strong><p>{{ article.tip }}</p></div></section>
+
+        <a *ngIf="article.route && article.route !== '/help'" class="module-link" [routerLink]="article.route">Ouvrir le module <mat-icon>arrow_forward</mat-icon></a>
+
+        <nav class="article-pagination" aria-label="Articles précédent et suivant">
+          <button type="button" *ngIf="previous() as prev; else homePrevious" (click)="open(prev)"><small>Précédent</small><span>← {{ prev.title }}</span></button>
+          <ng-template #homePrevious><button type="button" (click)="home()"><small>Précédent</small><span>← Accueil</span></button></ng-template>
+          <button type="button" class="next" *ngIf="next() as following" (click)="open(following)"><small>Suivant</small><span>{{ following.title }} →</span></button>
+        </nav>
+      </article>
+
+      <aside class="article-toc">
+        <h2>Sur cette page</h2>
+        <button type="button" (click)="scrollTo('prerequisites')">Prérequis</button>
+        <button type="button" (click)="scrollTo('steps')">Étapes</button>
+        <button type="button" (click)="scrollTo('verification')">Vérification</button>
+        <button type="button" (click)="scrollTo('tip')">Conseil</button>
+      </aside>
+    </div>
+  </section>
+</ng-template>

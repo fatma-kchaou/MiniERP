@@ -1,0 +1,108 @@
+# Configuration externalisée : toutes les valeurs viennent des variables d'environnement
+# (fichier .env à la racine du projet en local, variables Docker en conteneur).
+# Les valeurs après ":" sont des valeurs par défaut de développement, sans aucun secret.
+spring:
+  application:
+    name: sales-service
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: ${ERP_SALES_DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/erp_sales}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    show-sql: ${JPA_SHOW_SQL:false}
+  # Messagerie asynchrone : publication de l'événement VenteCreee (RABBITMQ_* dans .env ; en Docker : hôte « rabbitmq »)
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:minierp}
+    password: ${RABBITMQ_PASSWORD:}
+    connection-timeout: 2s        # la caisse n'attend jamais longtemps un broker en panne
+
+server:
+  port: ${SALES_SERVICE_PORT:8092}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  health:
+    rabbit:
+      enabled: false  # RabbitMQ en panne ne rend pas sales-service « unhealthy » : les ventes continuent
+    circuitbreakers:
+      enabled: true   # état des circuits Resilience4j (einvoice, analytics) dans /actuator/health
+  info:
+    env:
+      enabled: true
+
+info:
+  service: sales-service
+  description: "Clients, ventes et paiements"
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    version: openapi_3_0    # version du format OpenAPI produit : 3.0.1
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level [%X{traceId:-}] %logger{36} - %msg%n"
+
+# Clients gRPC (contrats src/main/proto/inventory.proto et analytics.proto)
+grpc:
+  client:
+    inventory:
+      address: ${INVENTORY_GRPC_ADDRESS:static://localhost:9094}
+      negotiation-type: plaintext
+    analytics:
+      address: ${ANALYTICS_GRPC_ADDRESS:static://localhost:9095}
+      negotiation-type: plaintext
+
+# Résilience des appels sortants (US-39, US-40) — Resilience4j
+resilience4j:
+  circuitbreaker:
+    instances:
+      einvoice:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: ${EINVOICE_CB_WINDOW:6}
+        minimum-number-of-calls: ${EINVOICE_CB_MIN_CALLS:3}
+        failure-rate-threshold: ${EINVOICE_CB_FAILURE_RATE:50}
+        wait-duration-in-open-state: ${EINVOICE_CB_OPEN_SECONDS:30}s
+        permitted-number-of-calls-in-half-open-state: 2
+        record-exceptions:
+          - org.springframework.ws.client.WebServiceIOException
+        ignore-exceptions:
+          - org.springframework.ws.soap.client.SoapFaultClientException
+        register-health-indicator: true
+      analytics:
+        sliding-window-size: 6
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 20s
+        record-exceptions:
+          - io.grpc.StatusRuntimeException
+        register-health-indicator: true
+  retry:
+    instances:
+      einvoice:
+        max-attempts: ${EINVOICE_RETRY_ATTEMPTS:3}
+        wait-duration: ${EINVOICE_RETRY_WAIT_MS:300}ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - org.springframework.ws.client.WebServiceIOException
+        ignore-exceptions:
+          - org.springframework.ws.soap.client.SoapFaultClientException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException

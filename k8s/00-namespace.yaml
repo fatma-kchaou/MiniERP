@@ -1,0 +1,6 @@
+# Espace de noms dédié : tout MiniERP Cloud vit dans « minierp » (équivalent du réseau minierp-net de Compose).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: minierp
+  labels: { part-of: minierp }

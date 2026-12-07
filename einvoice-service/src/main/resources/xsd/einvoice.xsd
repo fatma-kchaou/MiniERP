@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Contrat SOAP d'einvoice-service, écrit AVANT le code (contract-first).
+  Simule la plateforme nationale de facturation électronique (partenaire hérité).
+  Le WSDL est généré automatiquement à partir de ce fichier : /ws/einvoice.wsdl
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://minierp.tn/einvoice"
+           targetNamespace="http://minierp.tn/einvoice"
+           elementFormDefault="qualified">
+
+    <!-- ===== Types communs ===== -->
+    <xs:simpleType name="MatriculeFiscal">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[0-9]{7}[A-Z]/[A-Z]/[A-Z]/[0-9]{3}|[0-9]{7}[A-Z]/[A-Z]/[0-9]{3}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Montant">
+        <xs:restriction base="xs:decimal">
+            <xs:fractionDigits value="3"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="LigneFacture">
+        <xs:sequence>
+            <xs:element name="designation" type="xs:string"/>
+            <xs:element name="quantite" type="xs:positiveInteger"/>
+            <xs:element name="prixUnitaireHT" type="tns:Montant"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="StatutDeclaration">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="ACCEPTEE"/>
+            <xs:enumeration value="REJETEE"/>
+            <xs:enumeration value="EN_TRAITEMENT"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- ===== Opération 1 : DeclarerFacture ===== -->
+    <xs:element name="DeclarerFactureRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="matriculeFiscalVendeur" type="tns:MatriculeFiscal"/>
+                <xs:element name="matriculeFiscalClient" type="xs:string" minOccurs="0"/>
+                <xs:element name="numeroFacture" type="xs:string"/>
+                <xs:element name="dateFacture" type="xs:date"/>
+                <xs:element name="totalHT" type="tns:Montant"/>
+                <xs:element name="ligne" type="tns:LigneFacture" maxOccurs="unbounded"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="DeclarerFactureResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="numeroDeclaration" type="xs:string"/>
+                <xs:element name="dateDeclaration" type="xs:dateTime"/>
+                <xs:element name="statut" type="tns:StatutDeclaration"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- ===== Opération 2 : CalculerTaxes ===== -->
+    <xs:element name="CalculerTaxesRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="montantHT" type="tns:Montant"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="CalculerTaxesResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="montantHT" type="tns:Montant"/>
+                <xs:element name="tauxTVA" type="xs:decimal"/>
+                <xs:element name="montantTVA" type="tns:Montant"/>
+                <xs:element name="timbreFiscal" type="tns:Montant"/>
+                <xs:element name="montantTTC" type="tns:Montant"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- ===== Opération 3 : ConsulterDeclaration ===== -->
+    <xs:element name="ConsulterDeclarationRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="numeroDeclaration" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="ConsulterDeclarationResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="numeroDeclaration" type="xs:string"/>
+                <xs:element name="numeroFacture" type="xs:string"/>
+                <xs:element name="statut" type="tns:StatutDeclaration"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- ===== Détail renvoyé dans un SOAP Fault ===== -->
+    <xs:element name="ErreurFiscale">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="code" type="xs:string"/>   <!-- MATRICULE_INVALIDE, MONTANT_NEGATIF, DEJA_DECLAREE, INCONNUE -->
+                <xs:element name="message" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

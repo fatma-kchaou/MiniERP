@@ -1,0 +1,55 @@
+<div class="auth-page">
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="brand-logo">
+                    <mat-icon>business</mat-icon>
+                </div>
+                <h1>MiniERP Cloud</h1>
+                <p class="subtitle">Créer un compte caissier</p>
+            </div>
+
+            <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="auth-form">
+                <div class="form-field">
+                    <label for="fullName">NOM COMPLET</label>
+                    <div class="input-wrapper">
+                        <mat-icon class="input-icon">badge</mat-icon>
+                        <input type="text" id="fullName" formControlName="fullName" placeholder="Ex. Ali Ben Salah"
+                            autocomplete="name">
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="email">E-MAIL</label>
+                    <div class="input-wrapper">
+                        <mat-icon class="input-icon">person</mat-icon>
+                        <input type="email" id="email" formControlName="email" placeholder="caissier@exemple.tn"
+                            autocomplete="username">
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="password">MOT DE PASSE (6 caractères minimum)</label>
+                    <div class="input-wrapper">
+                        <mat-icon class="input-icon">lock</mat-icon>
+                        <input type="password" id="password" formControlName="password"
+                            placeholder="Votre mot de passe" autocomplete="new-password">
+                    </div>
+                </div>
+
+                <div *ngIf="error" class="error-message">
+                    <mat-icon>error_outline</mat-icon>
+                    <span>{{ error }}</span>
+                </div>
+
+                <button type="submit" class="submit-btn" [disabled]="!registerForm.valid || submitting">
+                    <span>{{ submitting ? 'Création…' : "S'inscrire" }}</span>
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <p>Déjà un compte ? <a routerLink="/auth/login">Se connecter</a></p>
+            </div>
+        </div>
+    </div>
+</div>

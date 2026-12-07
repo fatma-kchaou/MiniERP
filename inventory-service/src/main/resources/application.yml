@@ -1,0 +1,55 @@
+# Configuration externalisée : toutes les valeurs viennent des variables d'environnement
+# (fichier .env à la racine du projet en local, variables Docker en conteneur).
+# Les valeurs après ":" sont des valeurs par défaut de développement, sans aucun secret.
+spring:
+  application:
+    name: inventory-service
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: ${ERP_INVENTORY_DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/erp_inventory}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    show-sql: ${JPA_SHOW_SQL:false}
+
+server:
+  port: ${INVENTORY_SERVICE_PORT:8094}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  service: inventory-service
+  description: "Catalogue produits, catégories et stock"
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    version: openapi_3_0    # version du format OpenAPI produit : 3.0.1
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level [%X{traceId:-}] %logger{36} - %msg%n"
+
+# Serveur gRPC (contrat src/main/proto/inventory.proto)
+grpc:
+  server:
+    port: ${INVENTORY_GRPC_PORT:9094}
+    reflection-service-enabled: true   # permet à grpcurl / Postman de découvrir les RPC

@@ -1,0 +1,212 @@
+<div class="analytics-container">
+    <div class="analytics-header">
+        <div><h1><mat-icon>analytics</mat-icon> Rapports de ventes</h1><p class="subtitle">Analysez le chiffre d’affaires, les marges et les performances.</p></div>
+
+        <div class="period-selector">
+            <label for="reportPeriod">Période</label><select id="reportPeriod" [(ngModel)]="selectedPeriod" (change)="onPeriodChange()" class="period-dropdown">
+                <option value="daily">Rapport du jour</option>
+                <option value="weekly">7 derniers jours</option>
+                <option value="monthly">Mois</option>
+                <option value="custom">Période libre</option>
+            </select>
+
+            <div class="date-filters">
+                <div *ngIf="selectedPeriod === 'daily'" class="filter-group">
+                    <label>Date :</label>
+                    <input type="date" [(ngModel)]="selectedDate" (change)="loadReport()" />
+                </div>
+
+                <div *ngIf="selectedPeriod === 'weekly'" class="filter-group">
+                    <label>Jusqu'au :</label>
+                    <input type="date" [(ngModel)]="selectedDate" (change)="loadReport()" />
+                </div>
+
+                <div *ngIf="selectedPeriod === 'monthly'" class="filter-group">
+                    <label>Année :</label>
+                    <input type="number" [(ngModel)]="selectedYear" (change)="loadReport()" min="2020" max="2030" />
+                    <label>Mois :</label>
+                    <select [(ngModel)]="selectedMonth" (change)="loadReport()">
+                        <option [value]="1">Janvier</option>
+                        <option [value]="2">Février</option>
+                        <option [value]="3">Mars</option>
+                        <option [value]="4">Avril</option>
+                        <option [value]="5">Mai</option>
+                        <option [value]="6">Juin</option>
+                        <option [value]="7">Juillet</option>
+                        <option [value]="8">Août</option>
+                        <option [value]="9">Septembre</option>
+                        <option [value]="10">Octobre</option>
+                        <option [value]="11">Novembre</option>
+                        <option [value]="12">Décembre</option>
+                    </select>
+                </div>
+
+                <div *ngIf="selectedPeriod === 'custom'" class="filter-group">
+                    <label>Du :</label>
+                    <input type="date" [(ngModel)]="customStartDate" />
+                    <label>Au :</label>
+                    <input type="date" [(ngModel)]="customEndDate" />
+                    <button (click)="loadReport()" class="apply-btn">Appliquer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div *ngIf="loading" class="loading-container">
+        <mat-spinner></mat-spinner>
+        <p>Calcul en cours…</p>
+    </div>
+
+    <div *ngIf="!loading && report" class="analytics-content">
+        <!-- Key Metrics -->
+        <div class="metrics-grid">
+            <div class="metric-card revenue">
+                <mat-icon>payments</mat-icon>
+                <div class="metric-info">
+                    <span class="metric-label">Chiffre d'affaires TTC</span>
+                    <span class="metric-value">{{ report.totalRevenue | number: '1.3-3' }} TND</span>
+                </div>
+            </div>
+
+            <div class="metric-card profit">
+                <mat-icon>trending_up</mat-icon>
+                <div class="metric-info">
+                    <span class="metric-label">Marge brute (HT − prix d'achat)</span>
+                    <span class="metric-value">{{ report.totalProfit | number: '1.3-3' }} TND</span>
+                </div>
+            </div>
+
+            <div class="metric-card sales">
+                <mat-icon>shopping_cart</mat-icon>
+                <div class="metric-info">
+                    <span class="metric-label">Nombre de ventes</span>
+                    <span class="metric-value">{{ report.totalSales }}</span>
+                </div>
+            </div>
+
+            <div class="metric-card average">
+                <mat-icon>calculate</mat-icon>
+                <div class="metric-info">
+                    <span class="metric-label">Panier moyen TTC</span>
+                    <span class="metric-value">{{ report.averageOrderValue | number: '1.3-3' }} TND</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="charts-section">
+            <!-- Daily Sales Chart -->
+            <div class="chart-card" *ngIf="report.dailySales && report.dailySales.length > 0">
+                <h3><mat-icon>show_chart</mat-icon> Chiffre d'affaires par jour</h3>
+                <div class="chart-container">
+                    <div class="bar-chart">
+                        <div *ngFor="let day of report.dailySales" class="bar-item"
+                            [style.height.%]="getMaxRevenue() > 0 ? (day.revenue / getMaxRevenue()) * 100 : 0">
+                            <div class="bar-label">
+                                {{ day.date | date: 'MMM d' }}
+                            </div>
+                            <div class="bar-value">{{ day.revenue | number: '1.0-0' }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TVA -->
+            <div class="chart-card">
+                <h3><mat-icon>receipt</mat-icon> TVA</h3>
+                <div class="vat-breakdown">
+                    <div *ngFor="let vat of report.vatBreakdown" class="vat-item">
+                        <div class="vat-header">
+                            <span class="vat-rate">TVA {{ getVatRateLabel(vat.vatRate) }}</span>
+                            <span class="vat-count">{{ vat.transactionCount }} ventes</span>
+                        </div>
+                        <div class="vat-amounts">
+                            <div class="amount-row">
+                                <span>Base HT :</span>
+                                <span>{{ vat.baseAmount | number: '1.3-3' }} TND</span>
+                            </div>
+                            <div class="amount-row">
+                                <span>Montant TVA :</span>
+                                <span class="vat-highlight">{{ vat.vatAmount | number: '1.3-3' }} TND</span>
+                            </div>
+                            <div class="amount-row total">
+                                <span>Total TTC :</span>
+                                <span>{{ vat.totalAmount | number: '1.3-3' }} TND</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Products -->
+        <div class="top-products-section">
+            <h3><mat-icon>inventory</mat-icon> Meilleures ventes</h3>
+            <div class="products-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Produit</th>
+                            <th>Qté vendue</th>
+                            <th>CA HT</th>
+                            <th>Marge</th>
+                            <th>Taux</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let product of report.topProducts; let i = index">
+                            <td>
+                                <span class="rank">{{ i + 1 }}</span>
+                                {{ product.productName }}
+                            </td>
+                            <td>{{ product.quantitySold }}</td>
+                            <td>{{ product.totalRevenue | number: '1.3-3' }} TND</td>
+                            <td>{{ product.totalProfit | number: '1.3-3' }} TND</td>
+                            <td>
+                                <span class="margin-badge" [ngClass]="getProfitMarginClass(product.profitMargin)">
+                                    {{ product.profitMargin | number: '1.1-1' }}%
+                                </span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Résumé financier -->
+        <div class="financial-summary">
+            <h3><mat-icon>account_balance</mat-icon> Résumé financier</h3>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <span class="summary-label">Total HT</span>
+                    <span class="summary-value">{{ report.totalHt | number: '1.3-3' }} TND</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Total TVA</span>
+                    <span class="summary-value">{{ report.totalTva | number: '1.3-3' }} TND</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Total TTC (avec timbre)</span>
+                    <span class="summary-value">{{ report.totalRevenue | number: '1.3-3' }} TND</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Articles vendus</span>
+                    <span class="summary-value">{{ report.totalItems }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div *ngIf="!loading && errorMessage" class="empty-state error-state" role="alert">
+        <mat-icon>cloud_off</mat-icon>
+        <h3>Rapport indisponible</h3>
+        <p>{{ errorMessage }}</p>
+        <button type="button" class="apply-btn" (click)="loadReport()">Réessayer</button>
+    </div>
+
+    <div *ngIf="!loading && !report && !errorMessage" class="empty-state">
+        <mat-icon>assessment</mat-icon>
+        <h3>Aucune vente sur cette période</h3>
+        <p>Modifiez la période pour afficher les données disponibles.</p>
+    </div>
+</div>

@@ -1,0 +1,8 @@
+# Caddy : HTTPS automatique (Let's Encrypt) devant la gateway.
+# API_DOMAIN vient du .env (ex. api.monsite.tn) ; son enregistrement DNS A doit pointer vers le serveur.
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api-gateway:8090 {
+		flush_interval -1      # flux SSE (alertes de stock, CA en direct) : pas de mise en tampon
+	}
+}

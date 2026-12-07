@@ -1,0 +1,305 @@
+openapi: 3.0.1
+info:
+  title: MiniERP - auth-service
+  description: "Comptes, rôles et jetons JWT"
+  contact:
+    name: MiniERP Cloud - mini-projet SOA 2026
+  version: v1
+servers:
+- url: http://localhost:8090
+  description: Via l'API Gateway (JWT requis)
+- url: http://localhost:8091
+  description: Service en direct (développement)
+security:
+- bearerAuth: []
+tags:
+- name: Utilisateurs
+  description: Gestion des comptes (rôle ADMIN)
+- name: Authentification
+  description: "Connexion, inscription et renouvellement des jetons JWT"
+paths:
+  /api/v1/users/{id}:
+    get:
+      tags:
+      - Utilisateurs
+      summary: Détail d'un compte
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+    put:
+      tags:
+      - Utilisateurs
+      summary: Modifier un compte (mot de passe optionnel)
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+    delete:
+      tags:
+      - Utilisateurs
+      summary: Supprimer un compte
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+  /api/v1/users:
+    get:
+      tags:
+      - Utilisateurs
+      summary: Lister les comptes
+      operationId: list
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserResponse"
+    post:
+      tags:
+      - Utilisateurs
+      summary: "Créer un compte avec un rôle (ADMIN, MANAGER, CASHIER)"
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Authentification
+      summary: Créer un compte caissier (inscription publique)
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "409":
+          description: E-mail déjà utilisé
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "201":
+          description: Compte créé
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - Authentification
+      summary: Renouveler l'access token à partir du refresh token
+      operationId: refresh
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Authentification
+      summary: Se connecter
+      description: "Renvoie un access token (à mettre dans Authorization: Bearer ...)\
+        \ et un refresh token."
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "401":
+          description: Identifiants incorrects
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "200":
+          description: Connexion réussie
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+  /api/v1/auth/me:
+    get:
+      tags:
+      - Authentification
+      summary: Profil de l'utilisateur connecté
+      description: L'en-tête X-User-Email est ajouté par l'API Gateway après vérification
+        du JWT.
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+components:
+  schemas:
+    UserRequest:
+      required:
+      - email
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          maxLength: 100
+          minLength: 6
+          type: string
+        fullName:
+          maxLength: 120
+          minLength: 0
+          type: string
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - MANAGER
+          - CASHIER
+        enabled:
+          type: boolean
+      description: Création ou modification d'un compte par un ADMIN
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - MANAGER
+          - CASHIER
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    RegisterRequest:
+      required:
+      - email
+      - password
+      type: object
+      properties:
+        email:
+          type: string
+          example: caissier@minierp.tn
+        password:
+          maxLength: 100
+          minLength: 6
+          type: string
+          example: Caissier123!
+        fullName:
+          maxLength: 120
+          minLength: 0
+          type: string
+          example: Ali Ben Salah
+      description: "Inscription publique : le compte créé a le rôle CASHIER"
+    RefreshRequest:
+      required:
+      - refreshToken
+      type: object
+      properties:
+        refreshToken:
+          type: string
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+        user:
+          $ref: "#/components/schemas/UserResponse"
+    LoginRequest:
+      required:
+      - email
+      - password
+      type: object
+      properties:
+        email:
+          type: string
+          example: admin@minierp.tn
+        password:
+          type: string
+          example: MotDePasse!1
+      description: Identifiants de connexion
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

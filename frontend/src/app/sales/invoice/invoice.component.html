@@ -1,0 +1,98 @@
+<div class="invoice-page" *ngIf="sale">
+  <div class="invoice-actions no-print">
+    <button type="button" routerLink="/sales/history" class="btn-secondary">← Retour aux ventes</button>
+    <button type="button" (click)="printInvoice()" class="btn-primary">Imprimer la facture</button>
+  </div>
+
+  <article class="invoice" [class.cancelled]="sale.status === 'ANNULEE'">
+    <div class="watermark" *ngIf="sale.status === 'ANNULEE'">ANNULÉE</div>
+
+    <!-- En-tête : vendeur à gauche, facture à droite -->
+    <header class="inv-header">
+      <div class="seller">
+        <h1>{{ company.name }}</h1>
+        <p *ngIf="company.address">{{ company.address }}</p>
+        <p><span class="lbl">MF</span> {{ company.nif }}</p>
+        <p *ngIf="company.rc"><span class="lbl">RC</span> {{ company.rc }}</p>
+        <p *ngIf="company.phone || company.email">
+          {{ company.phone }}<span *ngIf="company.phone && company.email"> · </span>{{ company.email }}
+        </p>
+      </div>
+      <div class="doc">
+        <div class="doc-title">FACTURE</div>
+        <div class="doc-number">{{ sale.invoiceNumber || ('INV-' + sale.id) }}</div>
+        <table class="doc-meta">
+          <tr><th>Date</th><td>{{ sale.saleDate | date: 'dd/MM/yyyy à HH:mm' }}</td></tr>
+          <tr><th>Statut</th><td><span class="badge" [class.badge-bad]="sale.status === 'ANNULEE'">{{ statusLabel() }}</span></td></tr>
+          <tr *ngIf="sale.user?.username"><th>Vendeur</th><td>{{ sale.user?.username }}</td></tr>
+        </table>
+      </div>
+    </header>
+
+    <!-- Client -->
+    <section class="parties">
+      <div class="party">
+        <div class="party-title">Facturé à</div>
+        <div class="party-name">{{ client?.name || sale.client?.name || 'Client comptoir' }}</div>
+        <p *ngIf="client?.fiscalNumber"><span class="lbl">MF</span> {{ client?.fiscalNumber }}</p>
+        <p *ngIf="client?.address">{{ client?.address }}</p>
+        <p *ngIf="client?.phone || client?.email">
+          {{ client?.phone }}<span *ngIf="client?.phone && client?.email"> · </span>{{ client?.email }}
+        </p>
+      </div>
+      <div class="party fiscal">
+        <div class="party-title">Déclaration fiscale (plateforme e-facture)</div>
+        <div class="fiscal-status" [ngClass]="'fs-' + (sale.fiscalStatus || 'NONE')">{{ fiscalLabel() }}</div>
+        <p *ngIf="sale.declarationNumber"><span class="lbl">N°</span> {{ sale.declarationNumber }}</p>
+        <p *ngIf="sale.fiscalMessage && sale.fiscalStatus !== 'DECLAREE'" class="muted">{{ sale.fiscalMessage }}</p>
+      </div>
+    </section>
+
+    <!-- Lignes -->
+    <table class="lines">
+      <thead>
+        <tr>
+          <th class="c-num">#</th>
+          <th>Désignation</th>
+          <th class="num">Qté</th>
+          <th class="num">PU HT</th>
+          <th class="num">Total HT</th>
+          <th class="num">TVA</th>
+          <th class="num">Total TTC</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of sale.items; let i = index">
+          <td class="c-num">{{ i + 1 }}</td>
+          <td class="designation">{{ item.product.name }}</td>
+          <td class="num">{{ item.quantity }}</td>
+          <td class="num">{{ item.unitPrice | number: '1.3-3' }}</td>
+          <td class="num">{{ item.subTotal | number: '1.3-3' }}</td>
+          <td class="num">{{ (item.vatRate || 0) * 100 | number: '1.0-0' }} %</td>
+          <td class="num strong">{{ item.totalTtc | number: '1.3-3' }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="currency-note">Montants en dinars tunisiens (TND).</p>
+
+    <!-- Totaux -->
+    <section class="summary">
+      <div class="in-words">
+        <div class="party-title">Arrêtée la présente facture à la somme de</div>
+        <p class="words">{{ amountInWords() }}</p>
+      </div>
+      <table class="totals">
+        <tr><th>Total HT</th><td>{{ sale.totalHt | number: '1.3-3' }}</td></tr>
+        <tr><th>TVA {{ vatPercent() }} %</th><td>{{ sale.totalTva || 0 | number: '1.3-3' }}</td></tr>
+        <tr><th>Timbre fiscal</th><td>{{ sale.stampDuty || 0 | number: '1.3-3' }}</td></tr>
+        <tr class="grand"><th>Net à payer TTC</th><td>{{ sale.totalTtc | number: '1.3-3' }} TND</td></tr>
+      </table>
+    </section>
+
+    <footer class="inv-footer">
+      <p>Merci pour votre confiance.</p>
+      <p class="muted">{{ company.name }}<span *ngIf="company.nif"> · MF {{ company.nif }}</span>
+        <span *ngIf="company.capital"> · Capital {{ company.capital }}</span></p>
+    </footer>
+  </article>
+</div>

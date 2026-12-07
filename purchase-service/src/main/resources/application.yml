@@ -1,0 +1,56 @@
+# Configuration externalisée : toutes les valeurs viennent des variables d'environnement
+# (fichier .env à la racine du projet en local, variables Docker en conteneur).
+# Les valeurs après ":" sont des valeurs par défaut de développement, sans aucun secret.
+spring:
+  application:
+    name: purchase-service
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: ${ERP_PURCHASE_DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/erp_purchase}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    show-sql: ${JPA_SHOW_SQL:false}
+
+server:
+  port: ${PURCHASE_SERVICE_PORT:8093}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  service: purchase-service
+  description: "Fournisseurs et bons de commande"
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    version: openapi_3_0    # version du format OpenAPI produit : 3.0.1
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level [%X{traceId:-}] %logger{36} - %msg%n"
+
+# Client gRPC vers inventory-service (contrat src/main/proto/inventory.proto)
+grpc:
+  client:
+    inventory:
+      address: ${INVENTORY_GRPC_ADDRESS:static://localhost:9094}
+      negotiation-type: plaintext

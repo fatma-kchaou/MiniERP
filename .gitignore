@@ -1,0 +1,62 @@
+# Environment variables
+.env
+.env.local
+.env.production
+
+# Backend
+backend/target/
+backend/.env
+backend/.mvn/
+backend/mvnw
+backend/mvnw.cmd
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/.env
+frontend/.env.local
+frontend/npm-debug.log
+frontend/yarn-error.log
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.log
+*.class
+*.jar
+*.war
+!backend/src/main/**/*.jar
+
+# Test coverage
+coverage/
+*.lcov
+
+# ---- MiniERP Cloud (microservices) ----
+**/target/
+backend/node_modules/
+backend/.m2repo/
+backend/uploads/
+postman/*.local.postman_environment.json
+postman/MiniERP-local.postman_environment.json
+*.bak-postgres
+
+# ---- Exclus du depot (lourds ou inutiles) ----
+sauvegarde-*.zip
+frontend/sauvegarde-*.zip
+.metadata/
+Claude outputs/
+runtime-logs/
+*.log
+docker/tmp-*
+k8s/tmp-*

@@ -1,0 +1,157 @@
+// Contrat gRPC d'analytics-service (contract-first). Implémenté par AnalyticsGrpcService (port 9095).
+syntax = "proto3";
+
+package analytics.v1;
+
+option java_multiple_files = true;
+option java_package = "tn.minierp.analytics.grpc.v1";
+option java_outer_classname = "AnalyticsProto";
+
+service AnalyticsService {
+  // Enregistre une vente (appelé par sales-service après chaque vente).
+  rpc RecordSale (SaleRecord) returns (RecordAck);
+
+  // Rapport sur une période : chiffre d'affaires, TVA collectée, nombre de ventes.
+  rpc GetSalesReport (ReportRequest) returns (SalesReport);
+
+  // Flux continu : nouveau total du jour poussé après chaque vente.
+  rpc StreamDailySales (DailySalesRequest) returns (stream DailySales);
+
+  // ---- Partie IA (ajoutée après le Suivi 2) ----
+  // Évolution du contrat sans rien casser : on AJOUTE des RPC et des messages, les anciens clients
+  // (copie du .proto dans sales-service) continuent de fonctionner sans être recompilés.
+
+  // Prévision du chiffre d'affaires TTC des prochains jours (tendance + saisonnalité hebdomadaire).
+  // Erreurs : INVALID_ARGUMENT (paramètre hors limites), FAILED_PRECONDITION (pas assez d'historique).
+  rpc ForecastSales (ForecastRequest) returns (ForecastResponse);
+
+  // Journées anormales (pics / chutes) par score z robuste.
+  // Erreurs : INVALID_ARGUMENT (dates ou seuil invalides).
+  rpc DetectAnomalies (AnomalyRequest) returns (AnomalyResponse);
+
+  // US-75 : quantités à réapprovisionner (prévision des ventes par produit + stock lu par gRPC GetProduct)
+  rpc SuggestRestock (RestockRequest) returns (RestockResponse);
+
+  // US-76 : produits souvent achetés ensemble (règles d'association sur les lignes de vente)
+  rpc RecommendProducts (RecommendRequest) returns (RecommendResponse);
+}
+
+message SaleRecord {
+  int64 sale_id = 1;
+  string invoice_number = 2;
+  string total_ht = 3;
+  string total_tva = 4;
+  string total_ttc = 5;
+  string sale_date = 6;   // ISO-8601
+  repeated SaleLine lines = 7;   // détail par produit (facultatif, utilisé par US-75 / US-76)
+  bool cancelled = 8;            // vente annulée : elle est retirée des statistiques
+}
+
+message RecordAck {
+  bool recorded = 1;
+}
+
+message ReportRequest {
+  string from_date = 1;   // AAAA-MM-JJ
+  string to_date = 2;
+}
+
+message SalesReport {
+  int64 sales_count = 1;
+  string revenue_ht = 2;
+  string vat_collected = 3;
+  string revenue_ttc = 4;
+}
+
+message DailySalesRequest {
+  string date = 1;        // AAAA-MM-JJ, vide = aujourd'hui
+}
+
+message DailySales {
+  string date = 1;
+  int64 sales_count = 2;
+  string revenue_ttc = 3;
+}
+
+// ---- Messages de la partie IA ----
+
+message ForecastRequest {
+  int32 horizon_days = 1;   // 1 à 30 (0 = 7 par défaut)
+  int32 history_days = 2;   // 7 à 365 (0 = 60 par défaut)
+}
+
+message ForecastPoint {
+  string date = 1;          // AAAA-MM-JJ
+  string predicted_ttc = 2; // décimal en texte, comme les autres montants
+  string lower_ttc = 3;     // intervalle de confiance à 95 %
+  string upper_ttc = 4;
+}
+
+message ForecastResponse {
+  repeated ForecastPoint points = 1;
+  string total_predicted_ttc = 2;
+  string trend_per_day_ttc = 3;
+  double r2 = 4;
+  double backtest_error_percent = 5;   // -1 si l'historique est trop court pour le calculer
+  string method = 6;
+}
+
+message AnomalyRequest {
+  string from_date = 1;     // AAAA-MM-JJ, vide = il y a 30 jours
+  string to_date = 2;       // AAAA-MM-JJ, vide = hier
+  double threshold = 3;     // 0 = 3,5 par défaut
+}
+
+message Anomaly {
+  string date = 1;
+  string value_ttc = 2;
+  double score = 3;
+  string direction = 4;     // PIC ou CHUTE
+}
+
+message AnomalyResponse {
+  repeated Anomaly anomalies = 1;
+  string median_daily_ttc = 2;
+  int32 days_analysed = 3;
+}
+
+message SaleLine {
+  int64 product_id = 1;
+  string product_name = 2;
+  int32 quantity = 3;
+}
+
+message RestockRequest {
+  int32 history_days = 1;   // 0 = 30 jours d'historique
+  int32 cover_days = 2;     // 0 = couvrir 14 jours de ventes
+}
+
+message RestockSuggestion {
+  int64 product_id = 1;
+  string name = 2;
+  int32 stock_quantity = 3;
+  int32 min_stock_level = 4;
+  string daily_velocity = 5;     // unités vendues par jour (moyenne)
+  int32 days_left = 6;           // -1 si aucune vente
+  string stockout_date = 7;      // AAAA-MM-JJ estimée
+  int32 suggested_quantity = 8;
+}
+
+message RestockResponse {
+  repeated RestockSuggestion suggestions = 1;
+}
+
+message RecommendRequest {
+  int64 product_id = 1;
+  int32 limit = 2;          // 0 = 5
+}
+
+message Recommendation {
+  int64 product_id = 1;
+  string name = 2;
+  int64 times_bought_together = 3;
+}
+
+message RecommendResponse {
+  repeated Recommendation products = 1;
+}

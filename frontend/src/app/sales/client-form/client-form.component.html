@@ -1,0 +1,42 @@
+<div class="form-container">
+    <div class="form-header">
+        <h1>{{ isEditMode ? 'Modifier le client' : 'Nouveau client' }}</h1>
+    </div>
+
+    <form [formGroup]="clientForm" (ngSubmit)="onSubmit()">
+        <div class="form-group">
+            <label for="name">Client Name *</label>
+            <input type="text" id="name" formControlName="name" class="form-control" placeholder="Enter client name">
+            <div class="error-message" *ngIf="clientForm.get('name')?.invalid && clientForm.get('name')?.touched">
+                Client name is required (min 2 characters)
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" formControlName="email" class="form-control"
+                placeholder="Enter email address">
+            <div class="error-message" *ngIf="clientForm.get('email')?.invalid && clientForm.get('email')?.touched">
+                Please enter a valid email address
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="phone">Phone</label>
+            <input type="tel" id="phone" formControlName="phone" class="form-control" placeholder="Enter phone number">
+        </div>
+
+        <div class="form-group">
+            <label for="address">Address</label>
+            <textarea id="address" formControlName="address" class="form-control" rows="3"
+                placeholder="Enter client address"></textarea>
+        </div>
+
+        <div class="form-actions">
+            <button type="button" (click)="onCancel()" class="btn-cancel">Cancel</button>
+            <button type="submit" [disabled]="!clientForm.valid" class="btn-submit">
+                {{ isEditMode ? 'Enregistrer' : 'Créer le client' }}
+            </button>
+        </div>
+    </form>
+</div>

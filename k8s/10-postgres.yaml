@@ -1,0 +1,76 @@
+# PostgreSQL 16 : StatefulSet + volume persistant (les données survivent au redémarrage du pod).
+# Le script docker/postgres-init.sh (ConfigMap « postgres-init », créé par deploy.ps1) crée les 6 bases.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: minierp
+  labels: { app: postgres, part-of: minierp }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres, part-of: minierp }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_USER, value: postgres }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minierp-env
+                  key: DOCKER_DB_ROOT_PASSWORD
+            - name: APP_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minierp-env
+                  key: DOCKER_DB_USERNAME
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minierp-env
+                  key: DOCKER_DB_PASSWORD
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U postgres -d erp_einvoice -h 127.0.0.1"]
+            periodSeconds: 5
+            failureThreshold: 30
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: minierp
+  labels: { app: postgres, part-of: minierp }
+spec:
+  selector: { app: postgres }
+  ports:
+    - { name: postgres, port: 5432, targetPort: 5432 }

@@ -1,0 +1,23 @@
+# Mise à l'échelle AUTOMATIQUE de sales-service (de 1 à 3 pods si le CPU dépasse 70 %).
+# Nécessite metrics-server (absent par défaut de Docker Desktop) :
+#   kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+# puis : kubectl apply -f k8s/optionnel/hpa-sales-service.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: sales-service
+  namespace: minierp
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: sales-service
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

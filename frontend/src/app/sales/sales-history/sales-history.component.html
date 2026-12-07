@@ -1,0 +1,53 @@
+<section class="sales-studio">
+  <header class="sales-header actions-only"><div class="header-actions"><a routerLink="/clients" class="secondary"><mat-icon>group</mat-icon>Clients</a><a routerLink="/sales/pos" class="primary"><mat-icon>add</mat-icon>Nouvelle vente</a></div></header>
+
+  <section class="summary-strip" [class.unavailable]="loadError">
+    <article class="revenue"><span><mat-icon>bar_chart</mat-icon>Ventes TTC · {{ periodLabel() }}</span><strong *ngIf="!loading && !loadError; else metricState">{{ totalRevenue | number:'1.3-3' }} <small>TND</small></strong><p>Transactions validées · période affichée</p></article>
+    <article><span><mat-icon>receipt_long</mat-icon>Factures enregistrées</span><strong *ngIf="!loading && !loadError; else metricState">{{ periodSales.length | number:'2.0-0' }}</strong><p>Toutes les transactions de la période</p></article>
+    <article><span><mat-icon>shield</mat-icon>Déclarations à suivre</span><strong *ngIf="!loading && !loadError; else metricState">{{ followCount | number:'2.0-0' }}</strong><p>En attente ou en erreur</p></article>
+    <ng-template #metricState><strong class="metric-state">{{ loading ? '…' : 'Indisponible' }}</strong></ng-template>
+  </section>
+
+  <section class="journal">
+    <header class="journal-head"><h2>Le journal des ventes.</h2><p>Retrouvez et consultez vos factures en un seul espace.</p></header>
+    <nav class="status-tabs" aria-label="Filtrer par statut"><button type="button" [class.active]="activeTab==='all'" (click)="setTab('all')">Toutes <b>{{ allCount }}</b></button><button type="button" [class.active]="activeTab==='valid'" (click)="setTab('valid')">Validées <b>{{ validCount }}</b></button><button type="button" [class.active]="activeTab==='cancelled'" (click)="setTab('cancelled')">Annulées <b>{{ cancelledCount }}</b></button><button type="button" [class.active]="activeTab==='follow'" (click)="setTab('follow')">À suivre <b>{{ followCount }}</b></button></nav>
+    <div class="filter-bar">
+      <label class="search"><mat-icon>search</mat-icon><input type="search" [(ngModel)]="searchTerm" (input)="applyFilters()" placeholder="Facture, client, caissier…" aria-label="Rechercher une vente"></label>
+      <label class="select-control"><mat-icon>calendar_today</mat-icon><select [(ngModel)]="periodFilter" (change)="applyFilters()" aria-label="Période"><option value="all">Toutes périodes</option><option value="month">Ce mois-ci</option><option value="previous">Mois précédent</option><option value="year">Cette année</option></select><mat-icon>expand_more</mat-icon></label>
+      <label class="select-control"><mat-icon>verified_user</mat-icon><select [(ngModel)]="fiscalFilter" (change)="applyFilters()" aria-label="Déclaration fiscale"><option value="all">Déclaration fiscale</option><option value="declared">Transmise</option><option value="pending">En attente</option><option value="rejected">Erreur</option><option value="none">Non applicable</option></select><mat-icon>expand_more</mat-icon></label>
+      <button type="button" class="reset" (click)="resetFilters()"><mat-icon>refresh</mat-icon>Réinitialiser</button>
+    </div>
+
+    <div class="table-state" *ngIf="loading"><mat-icon>hourglass_empty</mat-icon><strong>Chargement des ventes…</strong></div>
+    <div class="table-state error" *ngIf="!loading && loadError"><mat-icon>cloud_off</mat-icon><strong>Impossible de charger les ventes</strong><p>Le service est temporairement indisponible.</p><button type="button" (click)="loadSales()">Réessayer</button></div>
+    <div class="table-state" *ngIf="!loading && !loadError && !sales.length"><mat-icon>receipt_long</mat-icon><strong>Aucune vente enregistrée</strong></div>
+    <div class="table-state" *ngIf="!loading && !loadError && sales.length && !filteredSales.length"><mat-icon>search_off</mat-icon><strong>Aucun résultat ne correspond aux filtres</strong></div>
+
+    <div class="sales-table" *ngIf="!loading && !loadError && filteredSales.length">
+      <table><thead><tr><th>Facture</th><th>Client</th><th>Caissier</th><th>Date</th><th class="number">Total TTC</th><th>Statut</th><th>Déclaration fiscale</th><th>Actions</th></tr></thead><tbody>
+        <tr *ngFor="let sale of pagedSales">
+          <td><button type="button" class="invoice-link" (click)="openDetail(sale,$event)">{{ sale.invoiceNumber || ('#'+sale.id) }}</button></td>
+          <td><div class="client-cell"><span>{{ initials(sale.client?.name) }}</span><strong>{{ sale.client?.name || 'Client comptoir' }}</strong></div></td>
+          <td>{{ sale.user?.username || '—' }}</td><td>{{ sale.saleDate | date:'dd MMM yyyy' }}</td>
+          <td class="amount"><strong>{{ sale.totalTtc | number:'1.3-3' }}</strong><small>TND</small></td>
+          <td><span class="sale-badge" [class.cancelled]="sale.status==='ANNULEE'"><i></i>{{ statusLabel(sale.status) }}</span></td>
+          <td><span class="fiscal" [ngClass]="fiscalClass(sale)" [title]="sale.fiscalMessage || ''"><mat-icon>{{ fiscalIcon(sale) }}</mat-icon>{{ fiscalLabel(sale) }}</span></td>
+          <td><details class="row-actions"><summary aria-label="Actions de la facture"><mat-icon>more_horiz</mat-icon></summary><div><button type="button" (click)="openDetail(sale,$event)"><mat-icon>visibility</mat-icon>Consulter</button><a [routerLink]="['/sales/invoice',sale.id]"><mat-icon>description</mat-icon>Facture complète</a><button type="button" *ngIf="sale.fiscalStatus!=='DECLAREE'&&sale.status!=='ANNULEE'" [disabled]="actionSaleId===sale.id" (click)="declareSale(sale)"><mat-icon>refresh</mat-icon>Relancer la déclaration</button><button type="button" class="danger" *ngIf="sale.status!=='ANNULEE'" [disabled]="actionSaleId===sale.id" (click)="cancelSale(sale)"><mat-icon>close</mat-icon>Annuler la vente</button></div></details></td>
+        </tr>
+      </tbody></table>
+      <footer class="table-footer"><span>{{ filteredSales.length }} facture(s) affichée(s)</span><span>Page {{ page }} sur {{ totalPages }}</span><div><button type="button" (click)="previousPage()" [disabled]="page===1" aria-label="Page précédente"><mat-icon>chevron_left</mat-icon></button><button type="button" (click)="nextPage()" [disabled]="page===totalPages" aria-label="Page suivante"><mat-icon>chevron_right</mat-icon></button></div></footer>
+    </div>
+  </section>
+</section>
+
+<div class="drawer-backdrop" *ngIf="selectedSale" (click)="closeDetail()"></div>
+<aside class="sale-drawer" *ngIf="selectedSale as sale" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+  <header><span class="eyebrow">Aperçu de transaction</span><button #drawerClose type="button" (click)="closeDetail()" aria-label="Fermer"><mat-icon>close</mat-icon></button><h2 id="drawer-title">{{ sale.invoiceNumber || ('Facture #'+sale.id) }}</h2><p>Facture du {{ sale.saleDate | date:'dd MMMM yyyy' }}</p></header>
+  <div class="drawer-body"><dl><div><dt>Client</dt><dd>{{ sale.client?.name || 'Client comptoir' }}</dd></div><div><dt>Caissier</dt><dd>{{ sale.user?.username || '—' }}</dd></div><div><dt>Date</dt><dd>{{ sale.saleDate | date:'dd MMM yyyy, HH:mm' }}</dd></div><div><dt>Statut</dt><dd>{{ statusLabel(sale.status) }}</dd></div><div><dt>Déclaration fiscale</dt><dd>{{ fiscalLabel(sale) }}</dd></div></dl>
+    <section class="drawer-items" *ngIf="sale.items.length"><h3>Articles</h3><article *ngFor="let item of sale.items"><div><strong>{{ item.product.name }}</strong><small>{{ item.quantity }} × {{ item.unitPrice | number:'1.3-3' }} TND HT</small></div><b>{{ item.subTotal | number:'1.3-3' }}</b></article></section>
+    <section class="drawer-totals"><p><span>Sous-total HT</span><strong>{{ sale.totalHt | number:'1.3-3' }} TND</strong></p><p><span>TVA</span><strong>{{ sale.totalTva | number:'1.3-3' }} TND</strong></p><p><span>Timbre fiscal</span><strong>{{ sale.stampDuty | number:'1.3-3' }} TND</strong></p></section>
+    <div class="drawer-total">{{ sale.totalTtc | number:'1.3-3' }} <small>TND</small></div>
+    <p class="fiscal-message" *ngIf="sale.fiscalMessage">{{ sale.fiscalMessage }}</p>
+  </div>
+  <footer><a [routerLink]="['/sales/invoice',sale.id]"><mat-icon>description</mat-icon>Ouvrir la facture complète</a><button type="button" *ngIf="sale.fiscalStatus!=='DECLAREE'&&sale.status!=='ANNULEE'" (click)="declareSale(sale)">Relancer la déclaration</button><button type="button" class="danger" *ngIf="sale.status!=='ANNULEE'" (click)="cancelSale(sale)">Annuler la vente</button></footer>
+</aside>

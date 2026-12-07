@@ -1,0 +1,7 @@
+target
+.m2repo
+uploads
+*.log
+*.bak-postgres
+.idea
+.vscode

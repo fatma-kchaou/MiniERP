@@ -1,0 +1,70 @@
+# einvoice-service — SOAP : plateforme fiscale simulée
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: einvoice-service
+  namespace: minierp
+  labels: { app: einvoice-service, part-of: minierp }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: einvoice-service }
+  template:
+    metadata:
+      labels: { app: einvoice-service, part-of: minierp }
+    spec:
+      enableServiceLinks: false                # pas de variables auto « AUTH_SERVICE_PORT=tcp://… » (conflit avec nos ports)
+      initContainers:
+        - name: attendre-postgres
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z postgres 5432; do echo 'attente de postgres:5432'; sleep 3; done"]
+      containers:
+        - name: einvoice-service
+          image: minierp/einvoice-service:1.0.0
+          imagePullPolicy: IfNotPresent      # image construite en local par « docker compose build »
+          envFrom:
+            - secretRef: { name: minierp-env }   # le .env (comme env_file dans Docker Compose)
+          env:                                 # valeurs propres à Kubernetes (remplacent celles du .env)
+            - { name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED, value: "true" }
+            - { name: DB_HOST, value: postgres }
+            - { name: DB_PORT, value: "5432" }
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: minierp-env
+                  key: DOCKER_DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minierp-env
+                  key: DOCKER_DB_PASSWORD
+            - { name: EINVOICE_SERVICE_PORT, value: "8096" }
+          ports:
+            - { name: http, containerPort: 8096 }
+          startupProbe:                        # Spring Boot démarre en 30 à 90 s
+            httpGet: { path: /actuator/health/liveness, port: 8096 }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:                      # le Service n'envoie du trafic que si le pod est prêt
+            httpGet: { path: /actuator/health/readiness, port: 8096 }
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:                       # pod bloqué -> redémarré automatiquement
+            httpGet: { path: /actuator/health/liveness, port: 8096 }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 320Mi }
+            limits: { memory: 640Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: einvoice-service            # nom DNS utilisé par les autres services (comme dans Docker Compose)
+  namespace: minierp
+  labels: { app: einvoice-service, part-of: minierp }
+spec:
+  type: ClusterIP
+  selector: { app: einvoice-service }
+  ports:
+    - { name: http, port: 8096, targetPort: 8096 }

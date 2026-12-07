@@ -1,0 +1,368 @@
+openapi: 3.0.1
+info:
+  title: MiniERP - purchase-service
+  description: Fournisseurs et bons de commande
+  contact:
+    name: MiniERP Cloud - mini-projet SOA 2026
+  version: v1
+servers:
+- url: http://localhost:8090
+  description: Via l'API Gateway (JWT requis)
+- url: http://localhost:8093
+  description: Service en direct (développement)
+security:
+- bearerAuth: []
+tags:
+- name: Commandes fournisseurs
+  description: "Bons de commande et réception (ADMIN, MANAGER)"
+- name: Fournisseurs
+  description: "Gestion des fournisseurs (ADMIN, MANAGER)"
+paths:
+  /api/v1/suppliers/{id}:
+    get:
+      tags:
+      - Fournisseurs
+      summary: Détail d'un fournisseur
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Fournisseur introuvable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SupplierResponse"
+    put:
+      tags:
+      - Fournisseurs
+      summary: Modifier un fournisseur
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SupplierResponse"
+    delete:
+      tags:
+      - Fournisseurs
+      summary: Supprimer un fournisseur
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "409":
+          description: Le fournisseur a des commandes
+        "204":
+          description: No Content
+  /api/v1/suppliers:
+    get:
+      tags:
+      - Fournisseurs
+      summary: Lister les fournisseurs
+      operationId: list
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SupplierResponse"
+    post:
+      tags:
+      - Fournisseurs
+      summary: Créer un fournisseur
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierRequest"
+        required: true
+      responses:
+        "409":
+          description: E-mail déjà utilisé
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SupplierResponse"
+        "201":
+          description: Fournisseur créé
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SupplierResponse"
+  /api/v1/purchases:
+    get:
+      tags:
+      - Commandes fournisseurs
+      summary: Lister les commandes (filtre optionnel par statut)
+      operationId: list_1
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - COMMANDEE
+          - RECUE
+          - ANNULEE
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PurchaseResponse"
+    post:
+      tags:
+      - Commandes fournisseurs
+      summary: Créer un bon de commande
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseRequest"
+        required: true
+      responses:
+        "201":
+          description: Commande créée au statut COMMANDEE
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PurchaseResponse"
+  /api/v1/purchases/{id}/receive:
+    patch:
+      tags:
+      - Commandes fournisseurs
+      summary: Réceptionner une commande
+      description: "Passe au statut RECUE. Au Suivi 2 : ajoute le stock via gRPC."
+      operationId: receive
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "409":
+          description: Commande déjà reçue ou annulée
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PurchaseResponse"
+  /api/v1/purchases/{id}/cancel:
+    patch:
+      tags:
+      - Commandes fournisseurs
+      summary: Annuler une commande
+      operationId: cancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "409":
+          description: Commande déjà reçue ou annulée
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PurchaseResponse"
+  /api/v1/purchases/{id}:
+    get:
+      tags:
+      - Commandes fournisseurs
+      summary: Détail d'une commande
+      operationId: get_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Commande introuvable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PurchaseResponse"
+components:
+  schemas:
+    SupplierRequest:
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          maxLength: 120
+          minLength: 0
+          type: string
+          example: TechDistrib SA
+        email:
+          type: string
+          example: ventes@techdistrib.tn
+        phone:
+          maxLength: 30
+          minLength: 0
+          type: string
+          example: +216 70 000 000
+        address:
+          type: string
+          example: "Zone industrielle, Ben Arous"
+        fiscalNumber:
+          maxLength: 30
+          minLength: 0
+          type: string
+          example: 7654321B/A/000
+    SupplierResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        fiscalNumber:
+          type: string
+    PurchaseItemRequest:
+      required:
+      - productId
+      - quantity
+      - unitCost
+      type: object
+      properties:
+        productId:
+          type: integer
+          format: int64
+          example: 1
+        productName:
+          maxLength: 150
+          minLength: 0
+          type: string
+          example: Clavier USB
+        quantity:
+          minimum: 1
+          type: integer
+          format: int32
+          example: 20
+        unitCost:
+          minimum: 0.0
+          exclusiveMinimum: true
+          type: number
+          example: 30.0
+    PurchaseRequest:
+      required:
+      - items
+      - supplierId
+      type: object
+      properties:
+        supplierId:
+          type: integer
+          format: int64
+          example: 1
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseItemRequest"
+    PurchaseItemResponse:
+      type: object
+      properties:
+        productId:
+          type: integer
+          format: int64
+        productName:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+        unitCost:
+          type: number
+        lineTotal:
+          type: number
+    PurchaseResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderNumber:
+          type: string
+        supplierId:
+          type: integer
+          format: int64
+        supplierName:
+          type: string
+        createdBy:
+          type: string
+        orderDate:
+          type: string
+          format: date-time
+        receivedDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - COMMANDEE
+          - RECUE
+          - ANNULEE
+        totalAmount:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseItemResponse"
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

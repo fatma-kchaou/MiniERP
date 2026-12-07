@@ -1,0 +1,344 @@
+openapi: 3.0.1
+info:
+  title: MiniERP - inventory-service
+  description: "Catalogue produits, catégories et stock"
+  contact:
+    name: MiniERP Cloud - mini-projet SOA 2026
+  version: v1
+servers:
+- url: http://localhost:8090
+  description: Via l'API Gateway (JWT requis)
+- url: http://localhost:8094
+  description: Service en direct (développement)
+security:
+- bearerAuth: []
+tags:
+- name: Catégories
+  description: Catégories de produits
+- name: Produits
+  description: Catalogue des produits. Le stock évolue par gRPC (Suivi 2).
+paths:
+  /api/v1/products/{id}:
+    get:
+      tags:
+      - Produits
+      summary: Détail d'un produit
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Produit introuvable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+    put:
+      tags:
+      - Produits
+      summary: Modifier un produit (le stock n'est pas modifiable ici)
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+    delete:
+      tags:
+      - Produits
+      summary: "Supprimer un produit (ADMIN, MANAGER)"
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+  /api/v1/categories/{id}:
+    get:
+      tags:
+      - Catégories
+      summary: Détail d'une catégorie
+      operationId: get_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+    put:
+      tags:
+      - Catégories
+      summary: "Modifier une catégorie (ADMIN, MANAGER)"
+      operationId: update_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+    delete:
+      tags:
+      - Catégories
+      summary: "Supprimer une catégorie vide (ADMIN, MANAGER)"
+      operationId: delete_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "409":
+          description: La catégorie contient des produits
+        "204":
+          description: No Content
+  /api/v1/products:
+    get:
+      tags:
+      - Produits
+      summary: Lister les produits
+      description: "Filtres optionnels : catégorie, recherche (nom ou SKU), stock\
+        \ bas."
+      operationId: list
+      parameters:
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: lowStock
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductResponse"
+    post:
+      tags:
+      - Produits
+      summary: "Créer un produit avec son stock initial (ADMIN, MANAGER)"
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+        required: true
+      responses:
+        "409":
+          description: SKU déjà utilisé
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "201":
+          description: Produit créé
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+  /api/v1/categories:
+    get:
+      tags:
+      - Catégories
+      summary: Lister les catégories
+      operationId: list_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryResponse"
+    post:
+      tags:
+      - Catégories
+      summary: "Créer une catégorie (ADMIN, MANAGER)"
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+        required: true
+      responses:
+        "409":
+          description: Nom déjà utilisé
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "201":
+          description: Catégorie créée
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+components:
+  schemas:
+    ProductRequest:
+      required:
+      - name
+      - price
+      - sku
+      type: object
+      properties:
+        sku:
+          maxLength: 50
+          minLength: 0
+          type: string
+          example: KB-USB-001
+        name:
+          maxLength: 150
+          minLength: 0
+          type: string
+          example: Clavier USB
+        description:
+          type: string
+          example: Clavier AZERTY filaire
+        price:
+          minimum: 0.0
+          exclusiveMinimum: true
+          type: number
+          example: 45.5
+        costPrice:
+          minimum: 0.0
+          exclusiveMinimum: false
+          type: number
+          example: 30.0
+        stockQuantity:
+          minimum: 0
+          type: integer
+          description: Stock initial (ensuite modifié par gRPC au Suivi 2)
+          format: int32
+          example: 50
+        minStockLevel:
+          minimum: 0
+          type: integer
+          format: int32
+          example: 5
+        categoryId:
+          type: integer
+          format: int64
+          example: 1
+    ProductResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        sku:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        costPrice:
+          type: number
+        stockQuantity:
+          type: integer
+          format: int32
+        minStockLevel:
+          type: integer
+          format: int32
+        lowStock:
+          type: boolean
+        categoryId:
+          type: integer
+          format: int64
+        categoryName:
+          type: string
+    CategoryRequest:
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          maxLength: 80
+          minLength: 0
+          type: string
+          example: Informatique
+        description:
+          type: string
+          example: "Claviers, souris, écrans"
+    CategoryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

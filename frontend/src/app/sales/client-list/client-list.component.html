@@ -1,0 +1,42 @@
+<div class="clients-container">
+    <div class="header">
+        <div><h1>Clients</h1><p class="subtitle">Gérez les clients associés aux ventes et aux factures.</p></div>
+        <div class="header-actions">
+            <button routerLink="/sales/history" class="btn-secondary">Historique des ventes</button>
+            <button routerLink="/sales/clients/add" class="btn-add">+ Nouveau client</button>
+        </div>
+    </div>
+
+    <div class="search-bar">
+        <label class="filter-label" for="saleClientSearch">Rechercher</label><input id="saleClientSearch" type="text" placeholder="Nom, e-mail ou matricule fiscal…" [(ngModel)]="searchTerm" (input)="filterClients()"
+            class="form-control">
+    </div>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Address</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngFor="let client of filteredClients">
+                    <td>{{ client.id }}</td>
+                    <td>{{ client.name }}</td>
+                    <td>{{ client.email || '-' }}</td>
+                    <td>{{ client.phone || '-' }}</td>
+                    <td>{{ client.address || '-' }}</td>
+                    <td>
+                        <button [routerLink]="['/sales/clients/edit', client.id]" class="btn-icon" title="Modifier"><mat-icon>edit</mat-icon></button>
+                        <button (click)="client.id && deleteClient(client.id)" class="btn-icon delete" title="Supprimer"><mat-icon>delete</mat-icon></button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>

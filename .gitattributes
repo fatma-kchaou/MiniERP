@@ -1,0 +1,4 @@
+# Les scripts lus par Linux (conteneurs) doivent garder des fins de ligne LF, même sous Windows.
+*.sh  text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf

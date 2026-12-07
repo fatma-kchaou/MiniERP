@@ -1,0 +1,60 @@
+<main class="login-page">
+  <section class="brand-panel" aria-labelledby="brand-title">
+    <div class="brand-content">
+      <div class="brand-lockup" aria-label="MiniERP Cloud">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand-name">MiniERP <strong>Cloud</strong></span>
+      </div>
+      <div class="brand-copy">
+        <h1 id="brand-title">Pilotez votre activité.<br><em>En toute simplicité.</em></h1>
+      </div>
+      <figure class="hero-visual">
+        <img src="/assets/images/editorial/operations-office.webp" alt="Espace de travail MiniERP Cloud">
+      </figure>
+    </div>
+  </section>
+
+  <section class="form-panel" aria-labelledby="login-title">
+    <div class="mobile-brand" aria-label="MiniERP Cloud">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span class="brand-name">MiniERP <strong>Cloud</strong></span>
+    </div>
+    <div class="login-shell">
+      <header class="login-header">
+        <span class="eyebrow">Espace professionnel</span>
+        <h2 id="login-title">Bienvenue.</h2>
+        <p>Connectez-vous pour accéder à votre espace de travail.</p>
+      </header>
+      <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form" novalidate>
+        <div class="form-field">
+          <label for="email">Adresse e-mail</label>
+          <div class="input-wrapper" [class.input-invalid]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched">
+            <mat-icon aria-hidden="true">mail_outline</mat-icon>
+            <input type="email" id="email" formControlName="email" placeholder="nom@entreprise.com" autocomplete="username" inputmode="email">
+          </div>
+          <span class="field-hint" *ngIf="loginForm.get('email')?.invalid && loginForm.get('email')?.touched">Saisissez une adresse e-mail valide.</span>
+        </div>
+        <div class="form-field">
+          <label for="password">Mot de passe</label>
+          <div class="input-wrapper" [class.input-invalid]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched">
+            <mat-icon aria-hidden="true">lock_outline</mat-icon>
+            <input [type]="passwordVisible ? 'text' : 'password'" id="password" formControlName="password" placeholder="Saisissez votre mot de passe" autocomplete="current-password">
+            <button type="button" class="password-toggle" (click)="togglePasswordVisibility()" [attr.aria-label]="passwordVisible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'" [attr.aria-pressed]="passwordVisible">
+              <mat-icon>{{ passwordVisible ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </div>
+          <span class="field-hint" *ngIf="loginForm.get('password')?.invalid && loginForm.get('password')?.touched">Le mot de passe est obligatoire.</span>
+        </div>
+        <div *ngIf="info && !error" class="status-message status-success" role="status"><mat-icon aria-hidden="true">check_circle_outline</mat-icon><span>{{ info }}</span></div>
+        <div *ngIf="error" class="status-message status-error" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ error }}</span></div>
+        <button type="submit" class="submit-btn" [disabled]="!loginForm.valid || submitting">
+          <span *ngIf="submitting" class="button-spinner" aria-hidden="true"></span>
+          <span>{{ submitting ? 'Connexion en cours…' : 'Se connecter' }}</span>
+          <mat-icon *ngIf="!submitting" aria-hidden="true">arrow_forward</mat-icon>
+        </button>
+      </form>
+      <p class="client-access">Vous êtes client ? <a routerLink="/boutique">Accéder à la boutique <mat-icon>arrow_forward</mat-icon></a></p>
+      <p class="security-note"><mat-icon aria-hidden="true">verified_user</mat-icon>Connexion sécurisée</p>
+    </div>
+  </section>
+</main>

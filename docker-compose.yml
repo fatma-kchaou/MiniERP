@@ -1,0 +1,257 @@
+# =============================================================================
+# MiniERP Cloud : toute l'application démarre avec UNE commande :
+#     docker compose up -d --build
+# Prérequis : un fichier .env à la racine (copie de .env.example, remplie).
+#
+# - Réseau dédié "minierp-net" : les services se trouvent par leur NOM (DNS Docker),
+#   ex. sales-service appelle inventory-service:9094 en gRPC et einvoice-service:8096 en SOAP.
+# - Volume "postgres-data" : les données survivent à "docker compose down".
+# - healthcheck (Actuator renvoie 503 si le service est DOWN) + depends_on(service_healthy) : ordre de démarrage
+#   postgres + rabbitmq -> inventory / analytics / einvoice / auth -> sales / purchase -> api-gateway -> frontend.
+# - RabbitMQ (bonus) : messagerie asynchrone, événement « VenteCreee » de sales-service vers analytics-service.
+# - Seuls les ports utiles sont ouverts sur la machine : la gateway (8090), le SOAP (8096)
+#   et le gRPC (9094, 9095) pour les tests Postman, la base (5433) pour la consulter.
+# =============================================================================
+
+name: minierp
+
+x-service: &service
+  env_file: .env                     # paramètres communs (JWT, comptes, fiscalité, délais...)
+  restart: on-failure
+  networks: [minierp-net]
+  mem_limit: 640m
+
+x-db-env: &db-env
+  DB_HOST: postgres                     # nom DNS du conteneur de base de données
+  DB_PORT: "5432"
+  DB_USERNAME: ${DOCKER_DB_USERNAME:-minierp}
+  DB_PASSWORD: ${DOCKER_DB_PASSWORD:?Remplir DOCKER_DB_PASSWORD dans .env}
+
+x-db-ready: &db-ready
+  postgres:
+    condition: service_healthy
+
+services:
+
+  # Messagerie asynchrone (bonus) : sales-service publie « VenteCreee », analytics-service la consomme.
+  # Interface web : http://localhost:15672 (identifiants RABBITMQ_USER / RABBITMQ_PASSWORD du .env)
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: minierp-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-minierp}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Remplir RABBITMQ_PASSWORD dans .env}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq   # files et messages durables : survivent au redémarrage
+    ports:
+      - "15672:15672"                  # interface de gestion (voir les files et les messages)
+      - "5672:5672"                    # AMQP, pour lancer les services sans Docker
+    networks: [minierp-net]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: minierp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:?Remplir DOCKER_DB_ROOT_PASSWORD dans .env}
+      APP_DB_USER: ${DOCKER_DB_USERNAME:-minierp}          # lus par docker/postgres-init.sh
+      APP_DB_PASSWORD: ${DOCKER_DB_PASSWORD:?Remplir DOCKER_DB_PASSWORD dans .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    ports:
+      - "${DOCKER_DB_HOST_PORT:-5433}:5432"   # 5433 sur le PC : ne gêne pas un PostgreSQL local (5432)
+    networks: [minierp-net]
+    healthcheck:
+      # répond quand le serveur accepte les connexions ET que les bases de l'init existent
+      test: ["CMD-SHELL", "pg_isready -U postgres -d erp_einvoice -h 127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  auth-service:
+    <<: *service
+    build: ./auth-service
+    image: minierp/auth-service:1.0.0
+    container_name: minierp-auth
+    environment:
+      <<: *db-env
+      AUTH_SERVICE_PORT: "8091"
+    depends_on: *db-ready
+    healthcheck: &health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8091/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  inventory-service:
+    <<: *service
+    build: ./inventory-service
+    image: minierp/inventory-service:1.0.0
+    container_name: minierp-inventory
+    environment:
+      <<: *db-env
+      INVENTORY_SERVICE_PORT: "8094"
+      INVENTORY_GRPC_PORT: "9094"
+    ports:
+      - "9094:9094"                  # gRPC, pour tester avec Postman
+    depends_on: *db-ready
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8094/actuator/health"]
+
+  analytics-service:
+    <<: *service
+    build: ./analytics-service
+    image: minierp/analytics-service:1.0.0
+    container_name: minierp-analytics
+    environment:
+      <<: *db-env
+      ANALYTICS_SERVICE_PORT: "8095"
+      ANALYTICS_GRPC_PORT: "9095"
+      INVENTORY_GRPC_ADDRESS: static://inventory-service:9094   # US-75 : stock lu par gRPC GetProduct
+      RABBITMQ_HOST: rabbitmq          # broker de messages (DNS Docker)
+      RABBITMQ_PORT: "5672"
+    ports:
+      - "9095:9095"                  # gRPC, pour tester avec Postman
+    depends_on:
+      <<: *db-ready
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8095/actuator/health"]
+
+  einvoice-service:
+    <<: *service
+    build: ./einvoice-service
+    image: minierp/einvoice-service:1.0.0
+    container_name: minierp-einvoice
+    environment:
+      <<: *db-env
+      EINVOICE_SERVICE_PORT: "8096"
+    ports:
+      - "8096:8096"                  # SOAP (/ws et /ws/einvoice.wsdl), pour tester avec Postman
+    depends_on: *db-ready
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8096/actuator/health"]
+
+  sales-service:
+    <<: *service
+    build: ./sales-service
+    image: minierp/sales-service:1.0.0
+    container_name: minierp-sales
+    environment:
+      <<: *db-env
+      SALES_SERVICE_PORT: "8092"
+      INVENTORY_GRPC_ADDRESS: static://inventory-service:9094
+      ANALYTICS_GRPC_ADDRESS: static://analytics-service:9095
+      EINVOICE_SOAP_URL: http://einvoice-service:8096/ws
+      RABBITMQ_HOST: rabbitmq          # broker de messages (DNS Docker)
+      RABBITMQ_PORT: "5672"
+    depends_on:
+      <<: *db-ready
+      rabbitmq:          { condition: service_healthy }
+      inventory-service: { condition: service_healthy }
+      analytics-service: { condition: service_healthy }
+      einvoice-service:  { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8092/actuator/health"]
+
+  purchase-service:
+    <<: *service
+    build: ./purchase-service
+    image: minierp/purchase-service:1.0.0
+    container_name: minierp-purchase
+    environment:
+      <<: *db-env
+      PURCHASE_SERVICE_PORT: "8093"
+      INVENTORY_GRPC_ADDRESS: static://inventory-service:9094
+    depends_on:
+      <<: *db-ready
+      inventory-service: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8093/actuator/health"]
+
+  api-gateway:
+    <<: *service
+    build: ./api-gateway
+    image: minierp/api-gateway:1.0.0
+    container_name: minierp-gateway
+    environment:
+      GATEWAY_PORT: "8090"
+      AUTH_SERVICE_URL: http://auth-service:8091
+      SALES_SERVICE_URL: http://sales-service:8092
+      PURCHASE_SERVICE_URL: http://purchase-service:8093
+      INVENTORY_SERVICE_URL: http://inventory-service:8094
+      ANALYTICS_SERVICE_URL: http://analytics-service:8095
+    ports:
+      - "8090:8090"                  # seule porte d'entrée REST (Postman, Swagger, front)
+    depends_on:
+      auth-service:      { condition: service_healthy }
+      sales-service:     { condition: service_healthy }
+      purchase-service:  { condition: service_healthy }
+      inventory-service: { condition: service_healthy }
+      analytics-service: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8090/actuator/health"]
+
+  # Backend monolithe (ERP d'origine, Spring Boot) : API directe sur http://localhost:8081, base "erp_lite"
+  backend:
+    <<: *service
+    build: ./backend
+    image: minierp/backend:1.0.0
+    container_name: minierp-backend
+    environment:
+      SERVER_PORT: "8081"
+      DB_URL: jdbc:postgresql://postgres:5432/erp_lite
+      DB_USERNAME: ${DOCKER_DB_USERNAME:-minierp}
+      DB_PASSWORD: ${DOCKER_DB_PASSWORD:?Remplir DOCKER_DB_PASSWORD dans .env}
+      DB_DIALECT: org.hibernate.dialect.PostgreSQLDialect
+    ports:
+      - "8081:8081"
+    volumes:
+      - backend-uploads:/app/uploads
+    depends_on: *db-ready
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8081 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # US-48 : front Angular (ERP + boutique) servi par nginx, qui relaie /api vers la gateway
+  frontend:
+    build: ./frontend
+    image: minierp/frontend:1.0.0
+    container_name: minierp-frontend
+    restart: on-failure
+    networks: [minierp-net]
+    mem_limit: 128m
+    ports:
+      - "4200:8080"                  # http://localhost:4200 (ERP) et http://localhost:4200/boutique
+    depends_on:
+      api-gateway: { condition: service_healthy }
+
+networks:
+  minierp-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  backend-uploads:

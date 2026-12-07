@@ -1,0 +1,28 @@
+<div class="pos-page">
+  <div class="pos-workspace">
+    <section class="catalogue">
+      <div class="scan-panel"><div class="scan-label"><mat-icon>qr_code_scanner</mat-icon><span><strong>Scan rapide</strong><small>Code article · SKU</small></span></div><form (submit)="$event.preventDefault(); onBarcodeScanned()"><input type="text" placeholder="Saisir ou scanner un SKU" [(ngModel)]="barcodeInput" name="barcode" autocomplete="off" aria-label="Code article SKU"><button type="submit" [disabled]="!barcodeInput.trim()">Ajouter <mat-icon>keyboard_return</mat-icon></button></form></div>
+      <div class="catalogue-heading"><h2>Le catalogue.</h2><span>{{ products.length }} référence(s)</span></div>
+      <label class="catalogue-search"><mat-icon>search</mat-icon><input type="search" placeholder="Rechercher un produit, une référence…" [(ngModel)]="searchTerm" (input)="filterProducts()"></label>
+      <nav class="category-tabs" aria-label="Filtrer par catégorie"><button type="button" [class.active]="!selectedCategory" (click)="selectCategory('')">Tous</button><button type="button" *ngFor="let category of categories" [class.active]="selectedCategory === category" (click)="selectCategory(category)">{{ category }}</button></nav>
+      <div class="catalog-state" *ngIf="catalogLoading"><mat-icon>hourglass_empty</mat-icon><strong>Chargement du catalogue…</strong></div>
+      <div class="catalog-state error" *ngIf="catalogError"><mat-icon>cloud_off</mat-icon><strong>Catalogue indisponible</strong><button type="button" (click)="loadProducts()">Réessayer</button></div>
+      <div class="catalog-state" *ngIf="!catalogLoading && !catalogError && !products.length"><mat-icon>inventory_2</mat-icon><strong>Aucun produit disponible</strong></div>
+      <div class="catalog-state" *ngIf="!catalogLoading && !catalogError && products.length && !filteredProducts.length"><mat-icon>search_off</mat-icon><strong>Aucun produit ne correspond à votre recherche</strong></div>
+      <div class="product-grid" *ngIf="!catalogLoading && !catalogError && filteredProducts.length">
+        <button type="button" *ngFor="let product of filteredProducts" class="product-card" [class.out]="product.stockQuantity <= 0" [class.added]="addedProductId === product.id" (click)="addToCart(product)" [disabled]="product.stockQuantity <= 0">
+          <span class="product-visual"><small>{{ product.category?.name || 'Général' }}</small><img *ngIf="product.imageUrl; else productFallback" [src]="product.imageUrl" [alt]="product.name"><ng-template #productFallback><mat-icon>{{ productIcon(product) }}</mat-icon></ng-template><em *ngIf="product.stockQuantity <= 0">Rupture</em></span>
+          <span class="product-copy"><strong>{{ product.name }}</strong><small>{{ product.sku || 'Sans SKU' }}</small><span class="stock" [class.low]="product.lowStock"><i></i>{{ product.stockQuantity }} en stock</span><span class="product-price"><b>{{ product.price | number:'1.3-3' }}</b><small>TND HT</small><mat-icon>add</mat-icon></span></span>
+        </button>
+      </div>
+    </section>
+    <aside class="receipt">
+      <header class="receipt-head"><span class="pos-eyebrow">Transaction</span><h2>Vente en cours.</h2><p>Votre panier et le récapitulatif de la vente.</p></header>
+      <section class="client-block"><label for="clientSelect">Client *</label><select id="clientSelect" [(ngModel)]="selectedClientId" [disabled]="clientsLoading || clientsError" required><option [ngValue]="null">{{ clientsLoading ? 'Chargement des clients…' : clientsError ? 'Clients indisponibles' : 'Choisir un client' }}</option><option *ngFor="let client of clients" [ngValue]="client.id">{{ client.name }}{{ client.fiscalNumber ? ' · ' + client.fiscalNumber : '' }}</option></select><small>Les informations de facturation sont liées au client.</small></section>
+      <section class="cart-list"><div class="cart-title"><span>Panier · {{ cart.length }} article(s)</span><button type="button" *ngIf="cart.length" (click)="clearCart()">Vider</button></div><div class="empty-cart" *ngIf="!cart.length"><mat-icon>shopping_bag</mat-icon><strong>Votre panier est vide</strong><small>Ajoutez un produit depuis le catalogue.</small></div>
+        <article class="cart-line" *ngFor="let item of cart; let i = index"><div><strong>{{ item.product.name }}</strong><small>{{ item.product.price | number:'1.3-3' }} TND HT / unité</small></div><b>{{ item.subTotal | number:'1.3-3' }}</b><div class="quantity"><button type="button" (click)="updateQuantity(i,-1)" aria-label="Réduire la quantité">−</button><span>{{ item.quantity }}</span><button type="button" (click)="updateQuantity(i,1)" aria-label="Augmenter la quantité">+</button></div><button type="button" class="remove-item" (click)="removeFromCart(i)" aria-label="Supprimer {{ item.product.name }}"><mat-icon>delete_outline</mat-icon></button></article>
+      </section>
+      <footer class="receipt-summary"><div><span>Sous-total HT</span><strong>{{ totalHt | number:'1.3-3' }} TND</strong></div><div><span>TVA ({{ vatRate * 100 }} %)</span><strong>{{ totalTva | number:'1.3-3' }} TND</strong></div><div *ngIf="cart.length"><span>Timbre fiscal</span><strong>{{ stampDuty | number:'1.3-3' }} TND</strong></div><div class="total"><span>Total TTC</span><strong>{{ totalTtc | number:'1.3-3' }} <small>TND</small></strong></div><button type="button" class="checkout" [disabled]="!cart.length || submitting" (click)="checkout()"><span>{{ submitting ? 'Validation en cours…' : 'Valider la vente' }}</span><mat-icon>arrow_forward</mat-icon></button></footer>
+    </aside>
+  </div>
+</div>
